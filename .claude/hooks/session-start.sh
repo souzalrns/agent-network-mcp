@@ -6,8 +6,9 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 # graphify lives outside the repo (~/.local), so it never survives a
 # fresh container. Reinstalling is cheap; only skip it if already present.
 export PATH="$HOME/.local/bin:$PATH"
-if ! command -v graphify >/dev/null 2>&1; then
-  uv tool install graphifyy --quiet
+# [mcp] extra: necessário para o servidor graphify-mcp declarado em .mcp.json.
+if ! command -v graphify-mcp >/dev/null 2>&1; then
+  uv tool install "graphifyy[mcp]" --quiet
 fi
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$CLAUDE_ENV_FILE"
 
