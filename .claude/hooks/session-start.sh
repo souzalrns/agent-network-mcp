@@ -18,3 +18,17 @@ if [ -f graphify-out/graph.json ]; then
 else
   graphify extract . --code-only || echo "warning: graphify extract failed" >&2
 fi
+
+# H-004: segundo mapa, só do network-agents-setup (repo público, só para consulta; o MCP depende dele em conhecimento,
+# não em código). Fica FORA deste repositório. Nunca bloqueia a sessão.
+REF="$HOME/ref/network-agents-setup"
+if [ ! -d "$REF/.git" ]; then
+  mkdir -p "$HOME/ref"
+  git clone --depth 1 --quiet https://github.com/souzalrns/network-agents-setup "$REF" \
+    || echo "aviso: não consegui clonar o network-agents-setup para o segundo mapa" >&2
+else
+  git -C "$REF" pull --quiet --ff-only || echo "aviso: não consegui atualizar o network-agents-setup" >&2
+fi
+if [ -d "$REF" ]; then
+  (cd "$REF" && graphify update . >/dev/null 2>&1) || echo "aviso: não consegui gerar o mapa do setup" >&2
+fi

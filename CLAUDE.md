@@ -29,6 +29,7 @@ Grafo de código local em `graphify-out/` (**gitignored** — gerar na máquina,
 Regras:
 - Perguntas sobre o código deste repo: preferir `graphify query "..."` / `graphify path "A" "B"` / `graphify explain "..."` quando `graphify-out/graph.json` existir.
 - Wiki: `graphify-out/wiki/index.md` se existir.
+- **Mapa do setup (só consulta):** o arranque gera também o mapa do `network-agents-setup` em `~/ref/network-agents-setup` (fora deste repo). Para perguntar sobre as ferramentas horizontais: `cd ~/ref/network-agents-setup && graphify query "..."`. Não editar lá.
 - `GRAPH_REPORT.md` só para visão ampla de arquitetura.
 - Após mudanças relevantes de código: `graphify update .` (AST-only, sem custo de API).
 - **Não** ligar Graphify a GitHub Actions pagos — premissa custo zero; atualização local/manual.
