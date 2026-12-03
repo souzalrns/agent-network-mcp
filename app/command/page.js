@@ -5,6 +5,11 @@ import styles from "./command.module.css";
 const sections = ["Direção","Gabinete","Negócios","Projetos","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
 const stages = ["Planeamento","Execução","Revisão independente","Correções","Validação final","Entrega"];
+const statusLabels = {
+  draft: "Rascunho", queued: "Na fila", running: "Em execução", review: "Em revisão",
+  correction: "Em correção", validated: "Validada", completed: "Entregue", blocked: "Bloqueada",
+};
+
 export default function Command() {
   const [section,setSection]=useState("Projetos");
   const [tab,setTab]=useState("Visão geral");
@@ -54,22 +59,29 @@ export default function Command() {
     const input = type === "draft"
       ? { objective: fields.get("objective"), criteria: fields.get("criteria").split("\n").map(line => line.trim()).filter(Boolean) }
       : { body: fields.get("body") };
+    if (await write({ type, ...input })) {
+      form.reset();
+      if (type === "draft") setDraftOpen(false);
+    }
+  }
+
+  async function write(input) {
     setSaving(true);
     setWriteError("");
     try {
       const response = await fetch("/api/command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, project, ...input }),
+        body: JSON.stringify({ project, ...input }),
       });
       const result = await response.json();
       if (!response.ok) {
         setWriteError(result.error || "Não foi possível guardar.");
-        return;
+        if (response.status === 409) setRevision(value => value + 1);
+        return false;
       }
-      form.reset();
-      if (type === "draft") setDraftOpen(false);
       setRevision(value => value + 1);
+      return true;
     } catch {
       setWriteError("Não foi possível confirmar a gravação. Atualiza antes de tentar novamente.");
     } finally {
@@ -80,9 +92,53 @@ export default function Command() {
   const selected = catalog.projects?.find(item => String(item.id) === project);
   const missions = workspace?.missions;
   const messages = workspace?.messages;
-  const missionList = <article><h2>Missões recentes</h2>{missions?.length
-    ? <ul>{missions.map(({ id, mission }) => <li key={id}>{mission.objective} · {mission.status === "draft" ? "Rascunho" : mission.status}</li>)}</ul>
-    : <p>{missions ? "Ainda não há missões neste projeto." : "Sem missões carregadas."}</p>}</article>;
+  const visibleMissions = section === "Autorizações" ? missions?.filter(({ mission }) => mission.status === "draft")
+    : section === "Auditoria" ? missions?.filter(({ mission }) => mission.history?.length)
+    : missions;
+  const missionList = <article>
+    <h2>{section === "Autorizações" ? "Missões por autorizar" : section === "Auditoria" ? "Histórico de missões" : "Missões recentes"}</h2>
+    {missions && <button disabled={saving} onClick={() => setRevision(value => value + 1)}>Atualizar</button>}
+    {visibleMissions?.length ? <ul className={styles.messages}>{visibleMissions.map(({ id, mission, revision }) => (
+      <li key={id}><details>
+        <summary>{mission.objective} · {statusLabels[mission.status] ?? mission.status}</summary>
+        <ul>{mission.criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
+        {mission.executor && <p>Executor · {mission.executor}</p>}
+        {mission.artifact && <p>{mission.artifact}</p>}
+        {mission.review && <>
+          <p>Fiscalizador · {mission.review.provider}</p>
+          <p>Conformidade {mission.review.conformity ? "SIM" : "NÃO"} · Qualidade {mission.review.quality ? "SIM" : "NÃO"}</p>
+          <ul>{mission.review.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        </>}
+        {mission.proof && <p>Prova de entrega · {mission.proof}</p>}
+        {mission.reason && <p>{mission.reason}</p>}
+        {mission.status === "draft" && <button disabled={saving || !workspace.executionAvailable}
+          onClick={() => write({ type: "queue", missionId: id, revision })}>Autorizar execução</button>}
+        {mission.status === "draft" && !workspace.executionAvailable && <p>São necessários dois fornecedores autorizados para este projeto.</p>}
+        {section !== "Auditoria" && mission.status === "validated" && <form className={styles.form} onSubmit={event => {
+          event.preventDefault();
+          write({ type: "complete", missionId: id, revision, proof: new FormData(event.currentTarget).get("proof") });
+        }}>
+          <label>Prova de entrega<textarea name="proof" required maxLength={4000} /></label>
+          <button disabled={saving}>Registar entrega</button>
+        </form>}
+        {section === "Missões" && !["blocked", "completed"].includes(mission.status) && <details>
+          <summary>Bloquear missão</summary>
+          <form className={styles.form} onSubmit={event => {
+            event.preventDefault();
+            write({ type: "block", missionId: id, revision, reason: new FormData(event.currentTarget).get("reason") });
+          }}>
+            <label>Motivo<textarea name="reason" required maxLength={1000} /></label>
+            <button disabled={saving}>Confirmar bloqueio</button>
+          </form>
+        </details>}
+        {mission.history?.length > 0 && <details open={section === "Auditoria"}><summary>Histórico</summary><ul>
+          {mission.history.map((item, index) => <li key={index}>
+            <time dateTime={item.at}>{new Date(item.at).toLocaleString("pt-PT")}</time> · {item.actor} · {statusLabels[item.status]}
+          </li>)}
+        </ul></details>}
+      </details></li>
+    ))}</ul> : <p>{missions ? "Sem registos nesta vista." : "Sem missões carregadas."}</p>}
+  </article>;
 
   return <div className={styles.shell}>
     <aside className={styles.sidebar}><div className={styles.brand}><span>◉</span><div>LRNS Command<small>Sala de Direção</small></div></div>
@@ -114,14 +170,26 @@ export default function Command() {
       {section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
-          <div className={styles.metrics}>{["Progresso do projeto","Missões ativas","Concluídas","Em revisão","Aguardam decisão"].map(t=><article key={t}><h2>{t}</h2><strong>—</strong><small>Sem dados ligados</small></article>)}</div>
+          <div className={styles.metrics}>
+            <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
+            {[
+              ["Missões ativas", ["queued", "running", "review", "correction"]],
+              ["Entregues", ["completed"]],
+              ["Em revisão", ["review"]],
+              ["Por autorizar", ["draft"]],
+            ].map(([label, statuses]) => <article key={label}>
+              <h2>{label}</h2>
+              <strong>{missions ? missions.filter(({ mission }) => statuses.includes(mission.status)).length : "—"}</strong>
+              {missions && <small>Nas últimas {Math.min(missions.length, 50)} missões</small>}
+            </article>)}
+          </div>
           <div className={styles.columns}>
             <div><article><h2>Resumo executivo</h2><p>{selected ? selected.name || selected.id : "Seleciona um projeto."}</p><dl>{["Responsável","Prazo","Prioridade","Orçamento autorizado","Autonomia"].map(t=><div key={t}><dt>{t}</dt><dd>—</dd></div>)}</dl></article><article><h2>Entregas recentes</h2><p>Sem entregas carregadas.</p></article></div>
             <div><article><h2>Pipeline de execução</h2><ol className={styles.pipeline}>{stages.map((s,i)=><li key={s}><span>{i+1}</span>{s}</li>)}</ol></article><article><h2>Execução pelas IAs</h2><p>Executor e fiscalizador serão apresentados a partir do estado real da missão.</p><dl><div><dt>Executor</dt><dd>—</dd></div><div><dt>Fiscalizador</dt><dd>—</dd></div></dl></article><article><h2>Evolução do projeto</h2><p>Sem histórico de progresso disponível.</p></article></div>
             <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>Sem dados de autorizações disponíveis.</p><button disabled>Aprovar</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
           </div>
         </>:tab==="Missões"?missionList:<article><h2>{tab}</h2><p>Sem dados disponíveis nesta área.</p></article>}
-      </>:section==="Missões"?missionList:section==="Comunicação"?<article>
+      </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<article>
         <h2>Comunicação do projeto</h2>
         {messages ? <>
           <form className={styles.form} onSubmit={event => save(event, "message")}>

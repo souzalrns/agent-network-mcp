@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { getClient } from "../../../lib/memory.js";
 import { transition } from "../../../lib/commandMission.mjs";
+import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
+import { commandWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
 const projectId = z.string().trim().min(1).max(200);
+const missionAction = { project: projectId, missionId: z.string().uuid(), revision: z.number().int().nonnegative() };
 const command = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("draft"),
@@ -11,6 +14,9 @@ const command = z.discriminatedUnion("type", [
     objective: z.string().trim().min(1).max(4000),
     criteria: z.array(z.string().trim().min(1).max(500)).min(1).max(20),
   }).strict(),
+  z.object({ type: z.literal("queue"), ...missionAction }).strict(),
+  z.object({ type: z.literal("complete"), ...missionAction, proof: z.string().trim().min(1).max(4000) }).strict(),
+  z.object({ type: z.literal("block"), ...missionAction, reason: z.string().trim().min(1).max(1000) }).strict(),
   z.object({
     type: z.literal("message"),
     project: projectId,
@@ -54,13 +60,17 @@ export async function GET(request) {
     if (!exists) return json({ error: "Projeto inexistente." }, 404);
 
     const [missions, messages] = await Promise.all([
-      db.from("command_missions").select("id, mission, created_at, updated_at")
+      db.from("command_missions").select(missionFields)
         .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
       db.from("command_messages").select("id, body, created_at")
         .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
     ]);
     if (missions.error || messages.error) return unavailable();
-    return json({ missions: missions.data, messages: messages.data });
+    return json({
+      missions: missions.data.map(missionView),
+      messages: messages.data,
+      executionAvailable: eligibleWorkers(commandWorkers(), project).length >= 2,
+    });
   } catch {
     return unavailable();
   }
@@ -93,9 +103,27 @@ export async function POST(request) {
         criteria: input.data.criteria,
         additionalBudget: 0,
       };
-      transition(draft, { type: "queue" });
       const { error: insertError } = await db.from("command_missions").insert({ project_id: data.id, mission: draft });
       return insertError ? unavailable() : json({ ok: true }, 201);
+    }
+
+    if (type !== "message") {
+      if (type === "queue" && eligibleWorkers(commandWorkers(), project).length < 2) {
+        return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
+      }
+      const { data: row, error: readError } = await db.from("command_missions")
+        .select(missionFields).eq("id", input.data.missionId).eq("project_id", project).maybeSingle();
+      if (readError) return unavailable();
+      if (!row) return json({ error: "Missão inexistente." }, 404);
+      if (row.revision !== input.data.revision) return json({ error: "A missão foi alterada." }, 409);
+      let next;
+      try {
+        next = transition(row.mission, input.data);
+      } catch {
+        return json({ error: "A ação não é válida para o estado atual." }, 409);
+      }
+      const saved = await saveTransition(db, row, next);
+      return saved ? json({ mission: missionView(saved) }) : json({ error: "A missão foi alterada." }, 409);
     }
 
     const { error: insertError } = await db.from("command_messages").insert({

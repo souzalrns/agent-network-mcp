@@ -24,3 +24,8 @@ alter table public.command_messages enable row level security;
 revoke all on public.command_missions, public.command_messages from public, anon, authenticated;
 grant select, insert, update on public.command_missions to service_role;
 grant select, insert on public.command_messages to service_role;
+
+-- Compare-and-swap prevents concurrent workers from claiming the same mission.
+alter table public.command_missions add column if not exists revision integer not null default 0;
+create index if not exists command_missions_queue_idx
+  on public.command_missions (project_id, (mission->>'status'), updated_at, id);
