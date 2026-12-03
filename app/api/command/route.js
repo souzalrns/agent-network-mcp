@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getClient } from "../../../lib/memory.js";
 import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
+import { isCommandProject } from "../../../lib/commandProjects.js";
 import { commandWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
@@ -51,10 +52,11 @@ export async function GET(request) {
     const project = new URL(request.url).searchParams.get("project");
     if (project === null) {
       const { data, error } = await db.from("projects").select("id, name, status").order("name").order("id");
-      return error ? unavailable() : json({ projects: data });
+      return error ? unavailable() : json({ projects: data.filter(project => isCommandProject(project.id)) });
     }
 
     if (!projectId.safeParse(project).success) return json({ error: "Projeto inválido." }, 400);
+    if (!isCommandProject(project)) return json({ error: "Projeto fora do âmbito do Command." }, 403);
     const { data: exists, error } = await db.from("projects").select("id").eq("id", project).maybeSingle();
     if (error) return unavailable();
     if (!exists) return json({ error: "Projeto inexistente." }, 404);
@@ -90,6 +92,7 @@ export async function POST(request) {
   const input = command.safeParse(await request.json().catch(() => null));
   if (!input.success) return json({ error: "Dados inválidos." }, 400);
   const { project, type } = input.data;
+  if (!isCommandProject(project)) return json({ error: "Projeto fora do âmbito do Command." }, 403);
 
   try {
     const { data, error } = await db.from("projects").select("id").eq("id", project).maybeSingle();

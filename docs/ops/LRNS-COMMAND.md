@@ -4,6 +4,9 @@
 `memory/command.sql` usa o Supabase existente e pode ser reaplicada. Os dados
 e o histórico das missões ficam nas tabelas do Command.
 
+O projeto `vianna-gestao` está excluído do catálogo e das operações do Command,
+incluindo quando aparece na configuração dos workers.
+
 ## Autorização e dados enviados
 
 A sessão do painel autoriza uma missão concreta com orçamento adicional zero.
