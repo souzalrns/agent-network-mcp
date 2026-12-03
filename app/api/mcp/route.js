@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { chavesConfiguradas, identificarChamador } from "../../../lib/mcpAuth.js";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { AGENTS } from "../../../lib/agents.js";
@@ -593,18 +594,8 @@ function misconfigured() {
   );
 }
 
-function constantTimeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 async function withAuth(request) {
-  const expected = process.env.MCP_API_KEY;
-  if (!expected || expected.length < 16) {
+  if (chavesConfiguradas().length === 0) {
     console.error(
       "MCP_API_KEY ausente ou demasiado curta -- /api/mcp indisponivel (fail-closed)."
     );
@@ -612,9 +603,11 @@ async function withAuth(request) {
   }
   const header = request.headers.get("authorization") || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
-  if (!match || !constantTimeEqual(match[1], expected)) {
+  const caller = match ? identificarChamador(match[1]) : null;
+  if (!caller) {
     return unauthorized();
   }
+  console.info(`[mcp] chamador=${caller}`);
   // F0.6: um pedido que chegou por /api/mcp/k/<chave> (reescrito pelo proxy.js)
   // ainda traz o caminho original; o mcp-handler só responde em /api/mcp.
   const url = new URL(request.url);
