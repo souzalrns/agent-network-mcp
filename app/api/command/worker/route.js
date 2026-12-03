@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getClient } from "../../../../lib/memory.js";
 import { transition } from "../../../../lib/commandMission.mjs";
 import { missionFields, saveTransition } from "../../../../lib/commandStore.js";
+import { isCommandProject } from "../../../../lib/commandProjects.js";
 import { authenticateWorker, commandWorkers, eligibleWorkers } from "../../../../lib/commandWorkers.js";
 
 const project = z.string().trim().min(1).max(200);
@@ -66,7 +67,7 @@ export async function POST(request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "Dados inválidos." }, 400);
   const event = parsed.data;
-  if (!worker.projects.includes(event.project)) return json({ error: "Projeto fora do âmbito autorizado." }, 403);
+  if (!isCommandProject(event.project) || !worker.projects.includes(event.project)) return json({ error: "Projeto fora do âmbito autorizado." }, 403);
   if (eligibleWorkers(workers, event.project).length < 2) {
     return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
   }
