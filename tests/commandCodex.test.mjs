@@ -51,3 +51,10 @@ test("runCodex devolve o parecer escrito, deteta o limite do plano e limpa a pas
   assert.equal((await runCodex("p", {}, { runner: async () => ({ code: 2, output: "boom" }) })).status, "erro");
   assert.equal((await runCodex("p", {}, { runner: async () => ({ code: 0, output: "" }) })).status, "erro");
 });
+
+test("run não rebenta com EPIPE quando o processo sai sem ler o stdin", async () => {
+  const { run } = await import("../lib/commandCodex.mjs");
+  const big = "x".repeat(5_000_000);
+  const result = await run(process.execPath, ["-e", "process.exit(0)"], { env: process.env, input: big, timeoutMs: 10000 });
+  assert.equal(result.code, 0);
+});
