@@ -1,28 +1,33 @@
 #!/usr/bin/env node
-// Worker fiscalizador do LRNS Command com o fornecedor "openai".
+// Worker fiscalizador do LRNS Command com o fornecedor "openai", via Codex CLI.
 // Uso: node scripts/command-worker-openai.mjs   (corre uma vez e termina)
+//
+// Usa `codex exec` local, autenticado com a conta ChatGPT (quota do plano).
+// NÃO usa a API da OpenAI: com OPENAI_API_KEY/CODEX_API_KEY no ambiente recusa-se.
 //
 // Variáveis (guardar num gestor de segredos, nunca no repo):
 //   COMMAND_URL                  ex.: https://agent-network-mcp-oddn.vercel.app
 //   COMMAND_WORKER_TOKEN         segredo do worker (o servidor guarda só o SHA-256)
 //   COMMAND_PROJECT              id do projeto de teste autorizado
-//   OPENAI_API_KEY               chave da conta OpenAI já contratada
-//   OPENAI_MODEL                 modelo a usar (obrigatório, sem omissão)
-//   COMMAND_ZERO_COST_CONFIRMED  tem de ser "1": confirma custo adicional zero
+//   COMMAND_ZERO_COST_CONFIRMED  tem de ser "1": só quota do plano, sem créditos nem API
+//   CODEX_MODEL                  opcional; sem ele o Codex usa o modelo por omissão da conta
 //
-// O servidor não chama IAs; este worker é quem chama a OpenAI, com a conta
-// do Luiz. Sem a confirmação de custo zero, o worker recusa-se a correr.
+// Se a quota do plano acabar, o worker pára (estado "limite") e não tenta de novo.
 
 import { pathToFileURL } from "node:url";
 import { buildReviewMessages, isReviewTask, parseVerdict } from "../lib/commandReviewer.mjs";
+import { checkLogin, runCodex as defaultRunCodex } from "../lib/commandCodex.mjs";
 
-export async function runOnce({ env = process.env, fetchImpl = fetch } = {}) {
-  const required = ["COMMAND_URL", "COMMAND_WORKER_TOKEN", "COMMAND_PROJECT", "OPENAI_API_KEY", "OPENAI_MODEL"];
+export async function runOnce({ env = process.env, fetchImpl = fetch, codex = defaultRunCodex, login = checkLogin } = {}) {
+  const required = ["COMMAND_URL", "COMMAND_WORKER_TOKEN", "COMMAND_PROJECT"];
   const missing = required.filter(name => !env[name]);
   if (missing.length) return { status: "recusado", reason: `Faltam variáveis: ${missing.join(", ")}` };
   if (env.COMMAND_ZERO_COST_CONFIRMED !== "1") {
     return { status: "recusado", reason: "Custo adicional zero não confirmado (COMMAND_ZERO_COST_CONFIRMED=1)." };
   }
+  // Antes de reservar qualquer missão: sessão ChatGPT válida e sem chave de API.
+  const session = await login(env);
+  if (!session.ok) return { status: "recusado", reason: session.reason };
 
   const endpoint = `${env.COMMAND_URL.replace(/\/+$/, "")}/api/command/worker`;
   const call = async body => {
@@ -41,19 +46,11 @@ export async function runOnce({ env = process.env, fetchImpl = fetch } = {}) {
   if (!task) return { status: "sem-trabalho" };
   if (!isReviewTask(task)) return { status: "ignorado", reason: "A tarefa não tem artefacto para rever." };
 
-  const openai = await fetchImpl("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
-    body: JSON.stringify({
-      model: env.OPENAI_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: buildReviewMessages(task),
-    }),
-  });
-  if (!openai.ok) return { status: "erro", reason: `openai ${openai.status}`, missionId: task.id };
-  const payload = await openai.json().catch(() => null);
-  const verdict = parseVerdict(payload?.choices?.[0]?.message?.content, task.criteria);
+  const prompt = buildReviewMessages(task).map(message => message.content).join("\n\n");
+  const answer = await codex(prompt, env, { model: env.CODEX_MODEL });
+  if (answer.status === "limite") return { status: "limite", reason: "Quota do plano esgotada; parei.", missionId: task.id };
+  if (answer.status !== "ok") return { status: "erro", reason: answer.reason, missionId: task.id };
+  const verdict = parseVerdict(answer.text, task.criteria);
   if (!verdict) {
     // Sem parecer utilizável: não se envia nada; a reserva expira e a missão fica em revisão.
     return { status: "sem-parecer", missionId: task.id };
@@ -72,6 +69,6 @@ export async function runOnce({ env = process.env, fetchImpl = fetch } = {}) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   runOnce().then(result => {
     console.log(JSON.stringify(result));
-    process.exitCode = ["erro", "recusado"].includes(result.status) ? 1 : 0;
+    process.exitCode = ["erro", "recusado", "limite"].includes(result.status) ? 1 : 0;
   });
 }

@@ -67,8 +67,9 @@ function fakeServer(mission) {
 
 const env = {
   COMMAND_URL: "https://exemplo.test", COMMAND_WORKER_TOKEN: "t".repeat(40), COMMAND_PROJECT: "teste",
-  OPENAI_API_KEY: "sk-teste", OPENAI_MODEL: "modelo-x", COMMAND_ZERO_COST_CONFIRMED: "1",
+  COMMAND_ZERO_COST_CONFIRMED: "1",
 };
+const loggedIn = async () => ({ ok: true });
 
 function inReview(artifact) {
   let m = { status: "draft", objective: "Resumo", criteria, additionalBudget: 0 };
@@ -77,24 +78,24 @@ function inReview(artifact) {
   return transition(m, { type: "submit", provider: "anthropic", lease: m.lease.id, artifact });
 }
 
-const modelReply = content => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }] }) });
+const codexReply = text => async () => ({ status: "ok", text });
 
-test("sem confirmação de custo zero ou sem variáveis, o worker recusa e não chama ninguém", async () => {
+test("sem confirmação de custo zero, sem variáveis ou sem sessão ChatGPT, o worker recusa e não reserva nada", async () => {
   let called = 0;
   const f = async () => { called++; return Response.json({}); };
-  assert.equal((await runOnce({ env: { ...env, COMMAND_ZERO_COST_CONFIRMED: "0" }, fetchImpl: f })).status, "recusado");
-  assert.equal((await runOnce({ env: { COMMAND_URL: "x" }, fetchImpl: f })).status, "recusado");
+  assert.equal((await runOnce({ env: { ...env, COMMAND_ZERO_COST_CONFIRMED: "0" }, fetchImpl: f, login: loggedIn })).status, "recusado");
+  assert.equal((await runOnce({ env: { COMMAND_URL: "x" }, fetchImpl: f, login: loggedIn })).status, "recusado");
+  const semSessao = await runOnce({ env, fetchImpl: f, login: async () => ({ ok: false, reason: "sem sessão" }) });
+  assert.equal(semSessao.status, "recusado");
   assert.equal(called, 0);
 });
 
 test("ponta a ponta simulada: falha conhecida recebe NÃO; entrega corrigida recebe SIM/SIM", async () => {
   const server = fakeServer(inReview("Resumo sem fonte nem data"));
   const replies = [ok(false, false, false, "Não há fonte no texto"), ok(true, true, true, "Fonte e data presentes")];
-  server.state.openai = async () => modelReply(replies.shift());
-  const fetchImpl = async (url, init) => url.startsWith("https://api.openai.com")
-    ? server.state.openai(JSON.parse(init.body)) : server.handler(url, init);
+  const codex = async () => ({ status: "ok", text: replies.shift() });
 
-  const first = await runOnce({ env, fetchImpl });
+  const first = await runOnce({ env, fetchImpl: server.handler, login: loggedIn, codex });
   assert.equal(first.status, "revisto");
   assert.equal(first.conformity, false);
   const reviewRequest = server.state.requests.find(request => request.type === "review");
@@ -103,12 +104,11 @@ test("ponta a ponta simulada: falha conhecida recebe NÃO; entrega corrigida rec
   assert.equal(server.state.mission.status, "correction");
   assert.equal(server.state.mission.review.evidence.length, 3);
 
-  // o executor (outro fornecedor) corrige e entrega de novo
   let m = transition(server.state.mission, { type: "claim", provider: "anthropic" });
   m = transition(m, { type: "submit", provider: "anthropic", lease: m.lease.id, artifact: "Resumo. Fonte: X. Data: 2026-12-04." });
   server.state.mission = m;
 
-  const second = await runOnce({ env, fetchImpl });
+  const second = await runOnce({ env, fetchImpl: server.handler, login: loggedIn, codex });
   assert.equal(second.status, "revisto");
   assert.equal(second.next, "validated");
   assert.equal(server.state.mission.review.provider, "openai");
@@ -116,18 +116,25 @@ test("ponta a ponta simulada: falha conhecida recebe NÃO; entrega corrigida rec
 
 test("sem evidência no parecer, nada é enviado e a missão continua em revisão", async () => {
   const server = fakeServer(inReview("Resumo"));
-  const fetchImpl = async (url, init) => url.startsWith("https://api.openai.com")
-    ? modelReply(ok(true, true, true, "")) : server.handler(url, init);
-  const result = await runOnce({ env, fetchImpl });
+  const result = await runOnce({ env, fetchImpl: server.handler, login: loggedIn, codex: codexReply(ok(true, true, true, "")) });
   assert.equal(result.status, "sem-parecer");
   assert.equal(server.state.mission.status, "review");
   assert.equal(server.state.mission.review ?? null, null);
 });
 
+test("quota do plano esgotada: o worker pára e não envia nada", async () => {
+  const server = fakeServer(inReview("Resumo"));
+  const result = await runOnce({ env, fetchImpl: server.handler, login: loggedIn, codex: async () => ({ status: "limite" }) });
+  assert.equal(result.status, "limite");
+  assert.equal(server.state.requests.filter(request => request.type === "review").length, 0);
+});
+
 test("se não há revisão pendente, o worker não faz nada", async () => {
   const queued = transition({ status: "draft", objective: "O", criteria, additionalBudget: 0 }, { type: "queue" });
   const server = fakeServer(queued);
-  const result = await runOnce({ env, fetchImpl: server.handler });
+  let codexCalls = 0;
+  const result = await runOnce({ env, fetchImpl: server.handler, login: loggedIn, codex: async () => { codexCalls++; return { status: "ok", text: "{}" }; } });
   assert.equal(result.status, "sem-trabalho");
   assert.equal(server.state.mission.status, "queued");
+  assert.equal(codexCalls, 0);
 });

@@ -44,24 +44,34 @@ expirações consecutivas na mesma etapa, ou três revisões desfavoráveis,
 bloqueiam a missão. Um duplo SIM com evidência valida a missão. A entrega
 exige ainda uma prova registada na sessão do painel.
 
-## Worker fiscalizador (OpenAI)
+## Worker fiscalizador (OpenAI, via Codex CLI)
 
 `scripts/command-worker-openai.mjs` é o worker do fornecedor `openai`. Corre
-fora do servidor, uma vez por execução (`node scripts/command-worker-openai.mjs`),
-e só **fiscaliza**: o `claim` leva `role: "review"`, por isso nunca assume uma
-execução nova. Envia à OpenAI o objetivo, os critérios e o artefacto (como
-dados, com instrução para ignorar pedidos dentro do artefacto) e devolve o
-parecer com evidência por critério.
+fora do servidor, uma vez por execução, e só **fiscaliza**: o `claim` leva
+`role: "review"`, por isso nunca assume uma execução nova.
+
+Usa `codex exec` local, autenticado com a **conta ChatGPT** (quota incluída no
+plano), em vez da API da OpenAI (que tem faturação própria). Corre em
+`--sandbox read-only --ephemeral`, numa pasta temporária vazia, com
+`--output-schema` para o parecer em JSON, e só recebe do ambiente o mínimo
+(`PATH`, `HOME` e pouco mais): nunca o segredo do worker nem chaves de API.
 
 - A conformidade só é SIM se todos os critérios vierem cumpridos e com evidência.
   A qualidade exige o seu próprio SIM com evidência.
 - Resposta sem evidência, incompleta ou inválida: o worker não envia nada, a
   reserva expira e a missão continua em revisão.
-- O worker recusa-se a correr sem `COMMAND_ZERO_COST_CONFIRMED=1`, sem modelo
-  explícito (`OPENAI_MODEL`) ou sem as outras variáveis. Nada corre sozinho.
+- Antes de reservar qualquer missão, exige confirmação explícita de sessão ChatGPT em `codex login status` (saída vazia ou desconhecida é recusada) e
+  recusa-se se houver `OPENAI_API_KEY` ou `CODEX_API_KEY` no ambiente, ou se o
+  Codex estiver ligado a uma chave de API: nesses casos o Codex fatura pela API.
+- Se a quota do plano acabar, pára (`limite`) e não tenta de novo. Não compra
+  créditos. Atenção: a reserva já feita só expira ao fim de 5 minutos, e três
+  expirações seguidas bloqueiam a missão; por isso não repetir o worker enquanto
+  a quota não regressar.
 - Variáveis: `COMMAND_URL`, `COMMAND_WORKER_TOKEN`, `COMMAND_PROJECT`,
-  `OPENAI_API_KEY`, `OPENAI_MODEL`, `COMMAND_ZERO_COST_CONFIRMED`. Guardar no
-  gestor de segredos; nunca no repositório.
+  `COMMAND_ZERO_COST_CONFIRMED=1` (só quota do plano) e, opcional, `CODEX_MODEL`.
+  Guardar no gestor de segredos; nunca no repositório.
+- Preparação, uma vez, na máquina que corre o worker: instalar o Codex CLI e
+  iniciar sessão com `codex login` (escolher a conta ChatGPT).
 - `vianna-gestao` continua fora do Command (PR #35), mesmo que apareça numa credencial.
 
 ### Registo dos workers num único projeto de teste
@@ -85,10 +95,12 @@ com o id do projeto de teste:
 3. O executor entrega a versão corrigida; correr o worker `openai` de novo: SIM/SIM só com evidência em todos os critérios, e a missão passa a `validated`.
 4. Se faltar evidência, a missão fica em `review`.
 
+
 ### Evidência do teste local (PostgREST real, resposta de IA controlada)
 
 Executado em 2026-12-04 com Postgres 16, PostgREST 16.6 e a rota real (`next start`),
-com `memory/command.sql` aplicado (`tests/e2e/command-fiscal.local.mjs`):
+com `memory/command.sql` aplicado (`tests/e2e/command-fiscal.local.mjs`). O `codex` foi um
+executável falso (sem IA), mas o worker correu o `codex exec` por processo, como em uso real:
 
 | Passo | Resultado |
 |---|---|
@@ -101,5 +113,5 @@ com `memory/command.sql` aplicado (`tests/e2e/command-fiscal.local.mjs`):
 | Reserva de revisão expirada | recuperada e revista pelo `openai` → `validated` |
 | Projeto `vianna-gestao` | HTTP 403 |
 
-Limite: a resposta do modelo foi controlada. A validação SIM/SIM com fornecedores
-reais continua por fazer (chave e modelo da OpenAI, custo adicional zero confirmado).
+Limite: a resposta foi controlada e o Codex real não foi testado. A validação SIM/SIM
+com o Codex autenticado na conta ChatGPT e com um executor real continua por fazer.
