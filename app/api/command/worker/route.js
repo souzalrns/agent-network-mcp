@@ -12,7 +12,7 @@ const result = {
   lease: z.string().uuid(),
 };
 const schema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("claim"), project }).strict(),
+  z.object({ type: z.literal("claim"), project, role: z.literal("review").optional() }).strict(),
   z.object({ type: z.literal("submit"), ...result, artifact: z.string().trim().min(1).max(20000) }).strict(),
   z.object({
     type: z.literal("review"), ...result,
@@ -26,17 +26,20 @@ function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function claim(db, projectId, provider) {
+async function claim(db, projectId, provider, role) {
   const now = Date.now();
   // PostgREST compares JSONB values numerically for the expiry filter.
   const { data, error } = await db.from("command_missions")
     .select(missionFields).eq("project_id", projectId)
-    .or([
+    .or((role === "review" ? [
+      `and(mission->>status.eq.review,mission->>executor.neq.${provider},mission->>lease.is.null)`,
+      `and(mission->>status.eq.review,mission->lease->expiresAt.lte.${now})`,
+    ] : [
       "mission->>status.eq.queued",
       `and(mission->>status.eq.correction,mission->>executor.eq.${provider})`,
       `and(mission->>status.eq.review,mission->>executor.neq.${provider},mission->>lease.is.null)`,
       `and(mission->>status.in.(running,review),mission->lease->expiresAt.lte.${now})`,
-    ].join(","))
+    ]).join(","))
     .order("updated_at").order("id").limit(20);
   if (error) throw new Error("Command queue unavailable");
 
@@ -45,9 +48,11 @@ async function claim(db, projectId, provider) {
     if (candidate.lease && candidate.lease.expiresAt <= now) {
       candidate = transition(candidate, { type: "recover" }, now);
     }
-    const canClaim = candidate.status === "queued" ||
-      (candidate.status === "correction" && candidate.executor === provider) ||
-      (candidate.status === "review" && candidate.executor !== provider && !candidate.lease);
+    const canClaim = role === "review"
+      ? candidate.status === "review" && candidate.executor !== provider && !candidate.lease
+      : candidate.status === "queued" ||
+        (candidate.status === "correction" && candidate.executor === provider) ||
+        (candidate.status === "review" && candidate.executor !== provider && !candidate.lease);
     if (!canClaim && candidate === row.mission) continue;
     const next = canClaim ? transition(candidate, { type: "claim", provider }, now) : candidate;
     const saved = await saveTransition(db, row, next);
@@ -75,7 +80,7 @@ export async function POST(request) {
   if (!db) return json({ error: "Base de dados indisponível." }, 503);
 
   try {
-    if (event.type === "claim") return json({ task: await claim(db, event.project, worker.provider) });
+    if (event.type === "claim") return json({ task: await claim(db, event.project, worker.provider, event.role) });
     const { data: row, error } = await db.from("command_missions")
       .select(missionFields).eq("id", event.missionId).eq("project_id", event.project).maybeSingle();
     if (error) throw new Error("Command storage unavailable");
