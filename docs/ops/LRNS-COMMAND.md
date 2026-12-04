@@ -60,7 +60,7 @@ plano), em vez da API da OpenAI (que tem faturação própria). Corre em
   A qualidade exige o seu próprio SIM com evidência.
 - Resposta sem evidência, incompleta ou inválida: o worker não envia nada, a
   reserva expira e a missão continua em revisão.
-- Antes de reservar qualquer missão, confirma a sessão (`codex login status`) e
+- Antes de reservar qualquer missão, exige confirmação explícita de sessão ChatGPT em `codex login status` (saída vazia ou desconhecida é recusada) e
   recusa-se se houver `OPENAI_API_KEY` ou `CODEX_API_KEY` no ambiente, ou se o
   Codex estiver ligado a uma chave de API: nesses casos o Codex fatura pela API.
 - Se a quota do plano acabar, pára (`limite`) e não tenta de novo. Não compra

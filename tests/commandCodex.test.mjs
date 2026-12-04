@@ -28,6 +28,10 @@ test("login: sem sessão ou ligado a chave de API é recusado; sessão ChatGPT p
   assert.equal((await checkLogin({}, run(1, "not logged in"))).ok, false);
   assert.equal((await checkLogin({}, run(0, "Logged in using an API key"))).ok, false);
   assert.equal((await checkLogin({}, run(0, "Logged in using ChatGPT"))).ok, true);
+  // ambíguo: vazio, desconhecido ou chave de API mesmo com a palavra ChatGPT
+  assert.equal((await checkLogin({}, run(0, ""))).ok, false);
+  assert.equal((await checkLogin({}, run(0, "ok"))).ok, false);
+  assert.equal((await checkLogin({}, run(0, "Logged in using an API key (not ChatGPT)"))).ok, false);
 });
 
 test("runCodex devolve o parecer escrito, deteta o limite do plano e limpa a pasta temporária", async () => {
