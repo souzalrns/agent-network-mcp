@@ -58,3 +58,8 @@ test("run não rebenta com EPIPE quando o processo sai sem ler o stdin", async (
   const result = await run(process.execPath, ["-e", "process.exit(0)"], { env: process.env, input: big, timeoutMs: 10000 });
   assert.equal(result.code, 0);
 });
+
+test("CODEX_MODEL com metacaracteres é recusado (o spawn no Windows usa shell)", () => {
+  assert.throws(() => execArgs({ model: "x & calc" }));
+  assert.doesNotThrow(() => execArgs({ model: "gpt-5.1-codex" }));
+});
