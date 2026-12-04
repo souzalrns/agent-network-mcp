@@ -84,3 +84,22 @@ com o id do projeto de teste:
 2. Correr o worker `openai`: o resultado esperado é NÃO com evidência, e a missão passa a `correction`.
 3. O executor entrega a versão corrigida; correr o worker `openai` de novo: SIM/SIM só com evidência em todos os critérios, e a missão passa a `validated`.
 4. Se faltar evidência, a missão fica em `review`.
+
+### Evidência do teste local (PostgREST real, resposta de IA controlada)
+
+Executado em 2026-12-04 com Postgres 16, PostgREST 16.6 e a rota real (`next start`),
+com `memory/command.sql` aplicado (`tests/e2e/command-fiscal.local.mjs`):
+
+| Passo | Resultado |
+|---|---|
+| `openai` (só revisão) com a missão em fila | `sem-trabalho`; a missão continua `queued` |
+| Executor reserva e entrega com falha conhecida | `review` |
+| Revisão `openai` da falha conhecida | NÃO com evidência (3 linhas) → `correction` |
+| `openai` com a missão em `correction` | `sem-trabalho` (não assume correções) |
+| Executor entrega a versão corrigida; revisão `openai` | SIM/SIM com evidência → `validated` |
+| Parecer sem evidência | `sem-parecer`; a missão fica em `review` |
+| Reserva de revisão expirada | recuperada e revista pelo `openai` → `validated` |
+| Projeto `vianna-gestao` | HTTP 403 |
+
+Limite: a resposta do modelo foi controlada. A validação SIM/SIM com fornecedores
+reais continua por fazer (chave e modelo da OpenAI, custo adicional zero confirmado).
