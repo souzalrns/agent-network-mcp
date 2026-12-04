@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { transition } from "../lib/commandMission.mjs";
+import { workerSchema } from "../lib/commandWorkerSchema.js";
 import { buildReviewMessages, isReviewTask, parseVerdict } from "../lib/commandReviewer.mjs";
 import { runOnce } from "../scripts/command-worker-openai.mjs";
 
@@ -35,18 +37,21 @@ test("o artefacto vai como dados e o prompt manda ignorar instruções dentro de
 });
 
 // Servidor simulado em memória com o ciclo real (transition) e as mesmas regras de claim do worker.
+// Valida cada pedido com o MESMO schema da rota e devolve a reserva como objeto, como a rota real.
 function fakeServer(mission) {
-  const state = { mission };
+  const state = { mission, missionId: randomUUID(), requests: [] };
   const handler = async (url, init) => {
     const body = JSON.parse(init.body);
     if (url.endsWith("/api/command/worker")) {
+      state.requests.push(body);
+      if (!workerSchema.safeParse(body).success) return Response.json({ error: "Dados inválidos." }, { status: 400 });
       const m = state.mission;
       if (body.type === "claim") {
         const canClaim = m.status === "review" && m.executor !== "openai" && !m.lease;
         if (!canClaim) return Response.json({ task: null });
         state.mission = transition(m, { type: "claim", provider: "openai" });
         const { lease, objective, criteria: c, artifact, review } = state.mission;
-        return Response.json({ task: { id: "m1", lease: lease.id, objective, criteria: c, artifact, review } });
+        return Response.json({ task: { id: state.missionId, lease, objective, criteria: c, artifact, review } });
       }
       try {
         state.mission = transition(m, { ...body, provider: "openai" });
@@ -92,6 +97,9 @@ test("ponta a ponta simulada: falha conhecida recebe NÃO; entrega corrigida rec
   const first = await runOnce({ env, fetchImpl });
   assert.equal(first.status, "revisto");
   assert.equal(first.conformity, false);
+  const reviewRequest = server.state.requests.find(request => request.type === "review");
+  assert.equal(typeof reviewRequest.lease, "string");
+  assert.match(reviewRequest.lease, /^[0-9a-f-]{36}$/);
   assert.equal(server.state.mission.status, "correction");
   assert.equal(server.state.mission.review.evidence.length, 3);
 

@@ -59,8 +59,10 @@ export async function runOnce({ env = process.env, fetchImpl = fetch } = {}) {
     return { status: "sem-parecer", missionId: task.id };
   }
 
+  // A rota devolve a reserva como objeto { id, role, provider, expiresAt }; a revisão pede só o id.
+  const leaseId = typeof task.lease === "string" ? task.lease : task.lease?.id;
   const sent = await call({
-    type: "review", project: env.COMMAND_PROJECT, missionId: task.id, lease: task.lease,
+    type: "review", project: env.COMMAND_PROJECT, missionId: task.id, lease: leaseId,
     conformity: verdict.conformity, quality: verdict.quality, evidence: verdict.evidence,
   });
   if (!sent.ok) return { status: "erro", reason: `review ${sent.status}`, missionId: task.id };

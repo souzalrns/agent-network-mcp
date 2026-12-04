@@ -1,26 +1,9 @@
-import { z } from "zod";
 import { getClient } from "../../../../lib/memory.js";
 import { transition } from "../../../../lib/commandMission.mjs";
 import { missionFields, saveTransition } from "../../../../lib/commandStore.js";
 import { isCommandProject } from "../../../../lib/commandProjects.js";
+import { workerSchema } from "../../../../lib/commandWorkerSchema.js";
 import { authenticateWorker, commandWorkers, eligibleWorkers } from "../../../../lib/commandWorkers.js";
-
-const project = z.string().trim().min(1).max(200);
-const result = {
-  project,
-  missionId: z.string().uuid(),
-  lease: z.string().uuid(),
-};
-const schema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("claim"), project, role: z.literal("review").optional() }).strict(),
-  z.object({ type: z.literal("submit"), ...result, artifact: z.string().trim().min(1).max(20000) }).strict(),
-  z.object({
-    type: z.literal("review"), ...result,
-    conformity: z.boolean(),
-    quality: z.boolean(),
-    evidence: z.array(z.string().trim().min(1).max(1000)).min(1).max(20),
-  }).strict(),
-]);
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -69,7 +52,7 @@ export async function POST(request) {
   if (!workers.length) return json({ error: "Execução indisponível." }, 503);
   const worker = authenticateWorker(workers, request.headers.get("authorization"));
   if (!worker) return json({ error: "Worker não autenticado." }, 401);
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const parsed = workerSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "Dados inválidos." }, 400);
   const event = parsed.data;
   if (!isCommandProject(event.project) || !worker.projects.includes(event.project)) return json({ error: "Projeto fora do âmbito autorizado." }, 403);
