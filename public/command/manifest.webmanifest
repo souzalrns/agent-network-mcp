@@ -1,0 +1,17 @@
+{
+  "id": "/command",
+  "name": "LRNS Command",
+  "short_name": "LRNS Command",
+  "description": "Central de direção, projetos e decisões",
+  "lang": "pt",
+  "start_url": "/command",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#173864",
+  "icons": [
+    { "src": "/command/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/command/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/command/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
