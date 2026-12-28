@@ -60,7 +60,7 @@ Testes feitos: `npm test` (77/77 em `main`, 73/73 no PR #38), `npm run build` (a
 | R1 | Crítica | Next.js 16.3.8 está no intervalo afetado por alertas críticos, incluindo execução remota de código ([aviso](https://github.com/advisories/GHSA-2464-fhr4-w9xw)). `npm audit`: 15 alertas (3 críticos, 6 altos). Não verifiquei se o alojamento da Vercel já neutraliza o ataque; atualizar de qualquer forma | `npm audit --omit=dev`; versão mais recente 16.5.3 |
 | R2 | Alta | A entrada no painel precisa de proteções adicionais (detalhe entregue ao Luiz em privado) | `app/api/dashboard/` |
 | R3 | Alta | A base de dados partilhada tem um ponto de escrita que devia ser restrito (detalhe em privado) | Conselheiro de segurança do Supabase |
-| R4 | Alta | Uso comercial no plano gratuito da Vercel: os termos limitam o Hobby a [uso pessoal ou não comercial](https://vercel.com/docs/limits/fair-use-guidelines). A equipa aloja também sites de negócio. Risco de suspensão | Plano da equipa: `hobby` |
+| R4 | A vigiar | O Command, em uso privado e sem vendas, não exige plano pago. Mas a mesma equipa Vercel gratuita aloja sites que divulgam serviços, e o Hobby é só para [uso pessoal ou não comercial](https://vercel.com/docs/limits/fair-use-guidelines): a Vercel pode considerá-los comerciais | Plano da equipa: `hobby` |
 | R5 | Alta | Sem cópias de segurança no Supabase gratuito, e o projeto [pausa após 1 semana parado](https://supabase.com/pricing) | |
 | R6 | Média | Os testes não correm sozinhos nos PRs: nenhum workflow corre `npm test` em `pull_request` | `.github/workflows/` |
 | R7 | Média | Todas as chaves de IA têm acesso total ao servidor MCP; em produção só existe uma | `app/api/mcp/route.js` |
@@ -178,7 +178,7 @@ Estimativa minha, com o Luiz a dar 2 a 3 horas por semana. Cada fase só avança
 
 | Semanas | Entrega | Prova de conclusão |
 |---|---|---|
-| 1 | Segurança (R1 a R3), testes automáticos nos PRs, decisão sobre o alojamento | `npm audit` sem críticos; verificação verde no PR |
+| 1 | Segurança (R1 a R3), testes automáticos nos PRs, nota sobre o alojamento (R4) | `npm audit` sem críticos; verificação verde no PR |
 | 2 a 3 | Ecrã "Hoje" e registo de dinheiro | O Luiz usa no telemóvel 7 dias seguidos |
 | 3 a 5 | Claude executa, Codex fiscaliza, num projeto de teste | 10 missões, sem intervenção técnica |
 | 4 a 8 | Piloto manual de marketing da ViannaLegal | Temas aprovados, publicações e contactos contados |
@@ -192,12 +192,12 @@ Preços em dólares, sem IVA, consultados a 28/12/2026. **Nada foi contratado.**
 
 | Cenário | Por mês | Inclui |
 |---|---|---|
-| A | 0 | Só ensaios; mantém R4 e R5 |
-| **B (RECOMENDADA agora)** | **20 USD** | [Vercel Pro](https://vercel.com/pricing), 1 utilizador; regulariza o uso comercial |
-| C | 45 USD | B + [Supabase Pro](https://supabase.com/pricing) 25 USD: cópias diárias, sem pausa. Quando entrar informação real de clientes no Command |
+| **A (RECOMENDADA agora)** | **0** | Planos gratuitos. Nada é vendido com o Command; chega para ensaios e uso privado |
+| B | 20 USD | [Vercel Pro](https://vercel.com/pricing), 1 utilizador. Só quando houver uso comercial (vender o Command, ou tratar o alojamento dos sites de serviços) |
+| C | 45 USD | B + [Supabase Pro](https://supabase.com/pricing) 25 USD: cópias diárias, sem pausa. Só se vier a ser preciso |
 | D | 74 USD | C + [Postiz na nuvem](https://postiz.com/pricing), desde 29 USD. Só depois do piloto |
 
-- Recomendo B porque evita o risco de suspensão dos sites. Se ficar em zero, assuma o risco por escrito.
+- Em A não há cópias de segurança automáticas (R5): antes de guardar informação importante no Command, exportar uma cópia.
 - Claude: hoje `claude -p` [gasta os limites da assinatura](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan), sem custo extra. A regra pode mudar.
 - Codex: [incluído nos planos ChatGPT](https://help.openai.com/en/articles/11369540-introducing-codex), com limites.
 - APIs pagas: 0 nesta fase.
