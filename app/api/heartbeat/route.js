@@ -1,20 +1,11 @@
 import { getClient } from "../../../lib/memory.js";
+import { checkHeartbeat } from "../../../lib/heartbeat.js";
 
-/**
- * Endpoint minimalista que só faz uma consulta trivial à base de dados —
- * o suficiente para resetar o temporizador de inatividade do Supabase
- * (que pausa projetos gratuitos após 7 dias sem atividade real).
- */
+// A falha deve resultar em HTTP 503 para que o monitor a detete.
 export async function GET() {
-  const supabase = getClient();
-  if (!supabase) {
-    return Response.json({ ok: false, reason: "Supabase não configurado" });
-  }
-
-  try {
-    await supabase.from("agent_log").select("id").limit(1);
-    return Response.json({ ok: true, timestamp: new Date().toISOString() });
-  } catch (err) {
-    return Response.json({ ok: false, error: err.message });
-  }
+  const result = await checkHeartbeat(getClient);
+  return Response.json(result, {
+    status: result.ok ? 200 : 503,
+    headers: { "Cache-Control": "no-store" },
+  });
 }
