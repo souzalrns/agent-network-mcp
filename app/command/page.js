@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./command.module.css";
 import { missionFilters, filterMissions } from "./mission-filters.mjs";
+import { Today, Portfolio } from "./portfolio-view.js";
+import CommandLogin from "./login-view.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
-const sections = ["Direção","Gabinete","Negócios","Projetos","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
+const sections = ["Hoje","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
 const stages = ["Planeamento","Execução","Revisão independente","Correções","Validação final","Entrega"];
 const statusLabels = {
@@ -13,7 +15,7 @@ const statusLabels = {
 };
 
 export default function Command() {
-  const [section,setSection]=useState("Projetos");
+  const [section,setSection]=useState("Hoje");
   const [tab,setTab]=useState("Visão geral");
   const [missionFilter, setMissionFilter] = useState(null);
   const missionHeading = useRef(null);
@@ -31,6 +33,8 @@ export default function Command() {
     }
   }, [section, tab, missionFilter]);
   const [preview, setPreview] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loadingAccess, setLoadingAccess] = useState(true);
   const [catalog, setCatalog] = useState({ projects: [] });
   const [project, setProject] = useState("");
   const [workspace, setWorkspace] = useState(null);
@@ -47,6 +51,7 @@ export default function Command() {
         if (shouldShowPreview(response.status)) {
           if (!controller.signal.aborted) {
             setPreview(true);
+            setShowLogin(true);
             setCatalog(previewCatalog);
             setProject(previewProject.id);
             setWorkspace(previewWorkspace);
@@ -57,6 +62,8 @@ export default function Command() {
         if (!controller.signal.aborted) setCatalog(data);
       } catch {
         if (!controller.signal.aborted) setCatalog({ error: "Não foi possível carregar os projetos." });
+      } finally {
+        if (!controller.signal.aborted) setLoadingAccess(false);
       }
     }
     load();
@@ -118,6 +125,16 @@ export default function Command() {
     }
   }
 
+  const isOverview = section === "Hoje" || section === "Portfólio" || section === "Negócios";
+  function openProject(id) {
+    setMissionFilter(null);
+    setTab("Visão geral");
+    setSection("Projetos");
+    if (id && id !== project) {
+      setWorkspace(null);
+      setProject(id);
+    }
+  }
   const selected = catalog.projects?.find(item => String(item.id) === project);
   const missions = workspace?.missions;
   const messages = workspace?.messages;
@@ -177,17 +194,19 @@ export default function Command() {
     ))}</ul> : <p>{missions ? "Sem registos nesta vista." : "Sem missões carregadas."}</p>}
   </article>;
 
+  if (loadingAccess) return <div className={styles.loginPage}><main className={styles.loginCard}><h1>LRNS Command</h1><p role="status">A verificar o acesso…</p></main></div>;
+  if (showLogin) return <CommandLogin onDemo={() => setShowLogin(false)} onAuthenticated={() => window.location.reload()} />;
   return <div className={styles.shell}>
     <aside className={styles.sidebar}><div className={styles.brand}><span>◉</span><div>LRNS Command<small>Sala de Direção</small></div></div>
       <nav aria-label="Menu principal">{sections.map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>{setMissionFilter(null);setSection(s);}}>{s}</button>)}</nav>
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
-      <div className={styles.top}><span>LRNS Command / {section}</span><a href="/dashboard">{preview ? "Acesso operacional" : "Painel"}</a></div>
-      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div><button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button></header>
-      {preview && <div role="status" className={styles.notice}>Modo de demonstração · dados fictícios. Consulta sem login; operações reais permanecem protegidas.</div>}
+      <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <a href="/dashboard">Painel</a>}</div>
+      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div>{!isOverview && <button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button>}</header>
+      {preview && <div role="status" className={styles.notice}>Consulta sem login · plano e referências públicas. As missões de demonstração são fictícias; operações reais permanecem protegidas.</div>}
       {(catalog.error || workspace?.error || writeError) && <div role="alert" className={styles.notice}>{writeError || workspace?.error || catalog.error}</div>}
-      {catalog.projects?.length > 0 && <label className={styles.field}>Projeto
+      {!isOverview && catalog.projects?.length > 0 && <label className={styles.field}>Projeto
         <select value={project} disabled={saving} onChange={event => {
           setWorkspace(null);
           setWriteError("");
@@ -197,15 +216,17 @@ export default function Command() {
           {catalog.projects.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
         </select>
       </label>}
-      {project && !workspace && <p role="status">A carregar o projeto…</p>}
-      {!preview && draftOpen && missions && <article><h2>Nova missão</h2>
+      {!isOverview && project && !workspace && <p role="status">A carregar o projeto…</p>}
+      {!isOverview && !preview && draftOpen && missions && <article><h2>Nova missão</h2>
         <form className={styles.form} onSubmit={event => save(event, "draft")}>
           <label>Objetivo<textarea name="objective" required maxLength={4000} /></label>
           <label>Critérios de aceitação, um por linha<textarea name="criteria" required maxLength={10020} /></label>
           <button disabled={saving}>Guardar rascunho</button>
         </form>
       </article>}
-      {section==="Projetos"?<>
+      {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
+        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
+        : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
           <div className={styles.metrics}>

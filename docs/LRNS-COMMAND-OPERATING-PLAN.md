@@ -33,3 +33,8 @@ As pendências mantêm os códigos originais e a fonte autorizada. O Command lê
 
 ### Compatibilidade da atualização de segurança
 A versão 1.1.0 do adaptador MCP declara peer fixo na versão anterior do SDK. O override limitado ao adaptador usa a versão corrigida do SDK, sem downgrade para adaptador vulnerável. A migração Zod 4 adapta a chave do schema de filtros e mantém a validação estrita. Não remover o override até haver combinação oficial compatível ou migração separada e testada. O teste HTTP das nove tools deve passar com os mocks e parser SSE que não espera que a ligação inteira feche. Isso não prova ligação com fornecedores reais.
+
+### Visão inicial do aplicativo
+A área Hoje apresenta o plano de atuação e links para as fontes. Portfólio apresenta uma seleção inicial de referências públicas verificadas (READMEs e repositórios), agrupadas em negócios, aplicações independentes e infraestrutura. Não é inventário completo nem estado operacional. As entradas reais do catálogo existente continuam autenticadas; não associar automaticamente agentes a negócios, não versionar referências privadas nem duplicar pendências. As sugestões de próximos passos são propostas; os estados reais permanecem nas fontes canónicas. Manter as missões de demonstração acessíveis sem misturá-las com os dados do plano.
+
+O acesso inicial do PWA apresenta o login existente por pedido do Luiz; a demonstração continua opcional. Nenhuma senha é armazenada no cliente. A sessão, controlo e proteções permanecem nos endpoints existentes; esta alteração de interface não fecha R2/R3 da auditoria.
