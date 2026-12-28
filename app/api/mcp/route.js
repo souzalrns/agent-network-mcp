@@ -30,7 +30,7 @@ import { routeRequest, runAgent } from "../../../lib/agentRuntime.js";
 //
 // Nenhum destes 9 schemas tem forma variável no nível de topo, por isso nenhum
 // precisou de `.strip()` em vez de `.strict()`. A excepção aparente é o campo
-// `filters` de retrieve_knowledge (`z.record(z.any())`), mas isso é um campo
+// `filters` de retrieve_knowledge (`z.record com chaves limitadas`), mas isso é um campo
 // *dentro* do objeto, não o objeto em si -- `.strict()` no nível de topo não
 // afecta o que `z.record()` aceita internamente, então não é ambíguo.
 const handler = createMcpHandler(
@@ -298,12 +298,12 @@ const handler = createMcpHandler(
               .max(30)
               .optional()
               .describe("Numero maximo de resultados. Por omissao: 8."),
-            // z.record(z.any()) aceita qualquer chave *dentro* deste campo, por
+            // z.record com chaves limitadas aceita qualquer chave *dentro* deste campo, por
             // desenho (filtros futuros ainda não definidos) -- isso não é
             // afectado pelo .strict() do objecto pai, que só rejeita chaves
             // desconhecidas no nível de topo (ex: um campo "kb2" inventado).
             filters: z
-              .record(z.any())
+              .record(z.string().max(INPUT_LIMITS.key), z.any())
               .optional()
               .describe(
                 "Filtros opcionais: status (active por omissao | superseded | " +

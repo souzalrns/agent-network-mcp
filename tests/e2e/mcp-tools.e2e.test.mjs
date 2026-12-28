@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PRELOAD = pathToFileURL(path.join(ROOT, "tests/e2e/fetch-mock.mjs")).href;
 const PORT = 3400 + Math.floor(Math.random() * 90);
-const BASE = `http://localhost:${PORT}`;
+const BASE = `http://127.0.0.1:${PORT}`;
 const KEY = "e2e-mcp-key-0123456789abcdef";
 const LOG = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mcp-e2e-")), "calls.jsonl");
 
@@ -31,7 +31,7 @@ before(async () => {
     "falta o build de produção: corre `npx next build` antes"
   );
   fs.writeFileSync(LOG, "");
-  server = spawn("npx", ["next", "start", "-p", String(PORT)], {
+  server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT), "-H", "127.0.0.1"], {
     cwd: ROOT,
     detached: true,
     stdio: "ignore",
@@ -48,7 +48,7 @@ before(async () => {
   });
   for (let i = 0; i < 120; i++) {
     try {
-      await fetch(BASE);
+      await fetch(BASE, { signal: AbortSignal.timeout(1000) });
       return;
     } catch {
       await new Promise((r) => setTimeout(r, 250));
@@ -74,13 +74,31 @@ async function rpc(method, params) {
       Accept: "application/json, text/event-stream",
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+    signal: AbortSignal.timeout(10000),
   });
-  const raw = await res.text();
-  const data = raw
-    .split("\n")
-    .filter((l) => l.startsWith("data: "))
-    .map((l) => JSON.parse(l.slice(6)))[0];
-  return data ?? JSON.parse(raw);
+  // O transporte SSE pode manter a ligação aberta; ler a resposta JSON-RPC
+  // e fechar o leitor, sem esperar pelo fim de toda a ligação.
+  if (!res.headers.get("content-type")?.includes("text/event-stream")) return res.json();
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      if (done && buffer) lines.push(buffer);
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const response = JSON.parse(line.slice(6));
+        if (response.id === rpcId) return response;
+      }
+      if (done) throw new Error("Resposta SSE terminou sem resposta JSON-RPC");
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 async function call(name, args) {
