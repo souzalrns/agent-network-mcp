@@ -16,3 +16,7 @@ Executar npm test e npm run build. Conferir manifest, PNGs, headers do service w
 ### Consulta temporária sem login
 
 Em `/command`, visitantes sem sessão (API responde 401) entram automaticamente em demonstração de leitura, com dados fictícios locais. Não é uma sessão operacional: não consulta dados privados nem envia comandos, mensagens ou autorizações. A API e o Dashboard mantêm autenticação. Para voltar a exigir login na consulta, retirar a alternativa de demonstração em `app/command/page.js`. Preservar esta separação ao integrar o PR #38.
+
+### Navegação dos indicadores
+
+Os quatro indicadores de missões encaminham para a lista filtrada pelo mesmo conjunto de estados usado na contagem. Permitem regressar à visão geral e consultar os detalhes, inclusive na demonstração sem login. As operações reais continuam autenticadas. Integrar também este comportamento ao atualizar o painel do PR #38.

@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./command.module.css";
+import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
 const sections = ["Direção","Gabinete","Negócios","Projetos","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
@@ -14,6 +15,21 @@ const statusLabels = {
 export default function Command() {
   const [section,setSection]=useState("Projetos");
   const [tab,setTab]=useState("Visão geral");
+  const [missionFilter, setMissionFilter] = useState(null);
+  const missionHeading = useRef(null);
+
+  function openMissionFilter(id) {
+    setMissionFilter(id);
+    setSection("Projetos");
+    setTab("Missões");
+  }
+
+  useEffect(() => {
+    if (section === "Projetos" && tab === "Missões" && missionFilter) {
+      missionHeading.current?.focus();
+      missionHeading.current?.scrollIntoView({ block: "start" });
+    }
+  }, [section, tab, missionFilter]);
   const [preview, setPreview] = useState(false);
   const [catalog, setCatalog] = useState({ projects: [] });
   const [project, setProject] = useState("");
@@ -105,14 +121,22 @@ export default function Command() {
   const selected = catalog.projects?.find(item => String(item.id) === project);
   const missions = workspace?.missions;
   const messages = workspace?.messages;
-  const visibleMissions = section === "Autorizações" ? missions?.filter(({ mission }) => mission.status === "draft")
+  const selectedFilter = section === "Projetos" && tab === "Missões" ? missionFilters.find(item => item.id === missionFilter) : null;
+  const visibleMissions = section === "Autorizações" ? filterMissions(missions, "draft")
     : section === "Auditoria" ? missions?.filter(({ mission }) => mission.history?.length)
-    : missions;
+    : filterMissions(missions, selectedFilter?.id);
   const missionList = <article>
-    <h2>{section === "Autorizações" ? "Missões por autorizar" : section === "Auditoria" ? "Histórico de missões" : "Missões recentes"}</h2>
+    <div className={styles.missionListHeader}>
+      <h2 ref={missionHeading} tabIndex={-1}>{selectedFilter?.label ?? (section === "Autorizações" ? "Missões por autorizar" : section === "Auditoria" ? "Histórico de missões" : "Missões recentes")}{visibleMissions && ` (${visibleMissions.length})`}</h2>
+      {selectedFilter && <button onClick={() => { setMissionFilter(null); setTab("Visão geral"); }}>← Voltar à visão geral</button>}
+    </div>
+    {section === "Projetos" && tab === "Missões" && <nav className={styles.missionFilters} aria-label="Filtrar missões">
+      <button aria-pressed={!selectedFilter} onClick={() => setMissionFilter(null)}>Todas</button>
+      {missionFilters.map(filter => <button key={filter.id} aria-pressed={selectedFilter?.id === filter.id} onClick={() => setMissionFilter(filter.id)}>{filter.label}</button>)}
+    </nav>}
     {missions && <button disabled={saving} onClick={() => setRevision(value => value + 1)}>Atualizar</button>}
     {visibleMissions?.length ? <ul className={styles.messages}>{visibleMissions.map(({ id, mission, revision }) => (
-      <li key={id}><details>
+      <li key={`${selectedFilter?.id ?? "all"}-${id}`}><details open={selectedFilter && visibleMissions.length === 1 ? true : undefined}>
         <summary>{mission.objective} · {statusLabels[mission.status] ?? mission.status}</summary>
         <ul>{mission.criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
         {mission.executor && <p>Executor · {mission.executor}</p>}
@@ -155,7 +179,7 @@ export default function Command() {
 
   return <div className={styles.shell}>
     <aside className={styles.sidebar}><div className={styles.brand}><span>◉</span><div>LRNS Command<small>Sala de Direção</small></div></div>
-      <nav aria-label="Menu principal">{sections.map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}</nav>
+      <nav aria-label="Menu principal">{sections.map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>{setMissionFilter(null);setSection(s);}}>{s}</button>)}</nav>
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
@@ -182,25 +206,20 @@ export default function Command() {
         </form>
       </article>}
       {section==="Projetos"?<>
-        <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+        <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
           <div className={styles.metrics}>
             <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
-            {[
-              ["Missões ativas", ["queued", "running", "review", "correction"]],
-              ["Entregues", ["completed"]],
-              ["Em revisão", ["review"]],
-              ["Por autorizar", ["draft"]],
-            ].map(([label, statuses]) => <article key={label}>
-              <h2>{label}</h2>
-              <strong>{missions ? missions.filter(({ mission }) => statuses.includes(mission.status)).length : "—"}</strong>
+            {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>
+              <span className={styles.metricLabel}>{label}<span aria-hidden="true"> →</span></span>
+              <strong>{missions ? filterMissions(missions, id).length : "—"}</strong>
               {missions && <small>Nas últimas {Math.min(missions.length, 50)} missões</small>}
-            </article>)}
+            </button>)}
           </div>
           <div className={styles.columns}>
-            <div><article><h2>Resumo executivo</h2><p>{selected ? selected.name || selected.id : "Seleciona um projeto."}</p><dl>{["Responsável","Prazo","Prioridade","Orçamento autorizado","Autonomia"].map(t=><div key={t}><dt>{t}</dt><dd>—</dd></div>)}</dl></article><article><h2>Entregas recentes</h2><p>Sem entregas carregadas.</p></article></div>
+            <div><article><h2>Resumo executivo</h2><p>{selected ? selected.name || selected.id : "Seleciona um projeto."}</p><dl>{["Responsável","Prazo","Prioridade","Orçamento autorizado","Autonomia"].map(t=><div key={t}><dt>{t}</dt><dd>—</dd></div>)}</dl></article><article><h2>Entregas recentes</h2><p>{missions ? `${filterMissions(missions, "completed").length} entregues` : "Sem entregas carregadas."}</p><button disabled={!missions} onClick={() => openMissionFilter("completed")}>Consultar entregas</button></article></div>
             <div><article><h2>Pipeline de execução</h2><ol className={styles.pipeline}>{stages.map((s,i)=><li key={s}><span>{i+1}</span>{s}</li>)}</ol></article><article><h2>Execução pelas IAs</h2><p>Executor e fiscalizador serão apresentados a partir do estado real da missão.</p><dl><div><dt>Executor</dt><dd>—</dd></div><div><dt>Fiscalizador</dt><dd>—</dd></div></dl></article><article><h2>Evolução do projeto</h2><p>Sem histórico de progresso disponível.</p></article></div>
-            <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>Sem dados de autorizações disponíveis.</p><button disabled>Aprovar</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
+            <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>{missions ? `${filterMissions(missions, "draft").length} por autorizar` : "Sem dados de autorizações disponíveis."}</p><button disabled={!missions} onClick={() => openMissionFilter("draft")}>Consultar autorizações</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
           </div>
         </>:tab==="Missões"?missionList:<article><h2>{tab}</h2><p>Sem dados disponíveis nesta área.</p></article>}
       </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<article>
