@@ -35,3 +35,8 @@ Visual: branco/cinza claro, azul-marinho, sidebar curta, layout responsivo; sem 
 
 ## Aceitação
 - npm test, npm run build, smoke UI com dados de teste; testar migração e integrações reais antes de merge/deploy. Aprovação humana de PR e credenciais não substitui prova comercial.
+
+### Evidência desta sessão
+- npm test: 73/73. npm run build: sucesso.
+- O smoke opcional `python tests/e2e/command-workspace-ui.py` (executar a partir da raiz após build, requer Python Playwright e Chromium instalado) ficou bloqueado neste executor: o launcher /usr/bin/chromium existe mas o binário /usr/lib/chromium/chromium não existe; o Chromium do Playwright também não está instalado. Não houve validação visual no navegador real. O teste utiliza API simulada, não configura Supabase nem custos.
+- A área de cada IA também mostra as entregas/revisões já registadas pelo worker legado; a API de leitura para workers inclui as missões, sem expor reservas de execução.

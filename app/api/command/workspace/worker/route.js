@@ -14,12 +14,13 @@ export async function GET(request){
   const db=getClient(), project=new URL(request.url).searchParams.get("project");
   if(!db)return json({error:"Base indisponível."},503);
   if(!await allowed(db,worker,project))return json({error:"Projeto fora do âmbito."},403);
-  const [d,p]=await Promise.all([
+  const [d,p,m]=await Promise.all([
     db.from("command_discussion").select("*").eq("project_id",project).order("created_at",{ascending:false}).limit(100),
-    db.from("command_proposals").select("*").eq("project_id",project).order("created_at",{ascending:false}).limit(100)
+    db.from("command_proposals").select("*").eq("project_id",project).order("created_at",{ascending:false}).limit(100),
+    db.from("command_missions").select("id,project_id,mission,updated_at").eq("project_id",project).order("updated_at",{ascending:false}).limit(50)
   ]);
-  if(d.error||p.error)return json({error:"Workspace indisponível."},503);
-  return json({discussion:d.data,proposals:p.data});
+  if(d.error||p.error||m.error)return json({error:"Workspace indisponível."},503);
+  return json({discussion:d.data,proposals:p.data,missions:m.data.map(r=>{const {lease,...mission}=r.mission;return {...r,mission};})});
 }
 export async function POST(request){
   const worker=identity(request); if(!worker)return json({error:"Não autorizado."},401);

@@ -44,7 +44,7 @@ export default function Command(){
  const selectedOpp=opportunity.find(p=>p.id===selected)||opportunity[0];
  const active=missions.filter(r=>["queued","running","review","correction"].includes(r.mission.status));
  const projectMissions=missions.filter(r=>r.project_id===project);
- const projectDiscussion=discussion.filter(r=>r.project_id===project);
+ const projectDiscussion=[...discussion.filter(r=>r.project_id===project),...projectMissions.flatMap(r=>[...(r.mission.artifact&&r.mission.executor?[{id:r.id+"-artifact",actor:r.mission.executor,recipient:"all",body:r.mission.artifact,created_at:r.updated_at}]:[]),...(r.mission.review?[{id:r.id+"-review",actor:r.mission.review.provider,recipient:"all",body:"Revisão independente · Conformidade: "+(r.mission.review.conformity?"SIM":"NÃO")+" · Qualidade: "+(r.mission.review.quality?"SIM":"NÃO")+"\n"+r.mission.review.evidence.join("\n"),created_at:r.updated_at}]:[])])].sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const projectLatest=projectMissions[0];
  const reviewRows=missions.filter(r=>["draft","validated"].includes(r.mission.status));
  const costs=proposals.filter(r=>!financeProject||r.project_id===financeProject);
