@@ -58,3 +58,4 @@ test("fila: uma sessão nova retoma na próxima caixa por fazer, por prioridade"
   assert.equal(lerFila(md.replace("[ ] B", "[x] B")).proxima.texto, "C");
   assert.equal(lerFila("sem listas").proxima, null);
 });
+test("nenhuma tool MCP consegue ligar a execução", () => assert.equal(Object.hasOwn(AGENTS, "lrnsdigital"), false));

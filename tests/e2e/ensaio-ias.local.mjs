@@ -14,7 +14,7 @@ const worker = (script, e) => JSON.parse(spawnSync("node", [`scripts/${script}`]
 const executor = (e = env(tok("exec"))) => worker("command-worker-claude.mjs", e);
 const fiscal = (e = env(tok("fisc"))) => worker("command-worker-openai.mjs", e);
 const api = async (t, corpo) => { const r = await fetch(`${URL_BASE}/api/command/worker`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify(corpo) }); return { s: r.status, d: await r.json() }; };
-const ligar = v => sql(`insert into project_state(project,key,value) values('lrns-command','execucao','{"ligada":${v}}') on conflict(project,key) do update set value=excluded.value`);
+const ligar = v => sql(`insert into project_state(project,key,value) values('lrnsdigital','command_execucao','{"ligada":${v}}') on conflict(project,key) do update set value=excluded.value`);
 const criar = objetivo => sql(`insert into command_missions(project_id,mission) values('teste', jsonb_build_object('status','queued','objective','${objetivo}','criteria',jsonb_build_array('Indicar a fonte','Indicar a data'),'additionalBudget',0)) returning id`);
 const missao = id => JSON.parse(sql(`select mission from command_missions where id='${id}'`));
 const contar = () => JSON.parse(sql("select coalesce(jsonb_object_agg(s,n),'{}') from (select mission->>'status' s,count(*) n from command_missions group by 1) x"));
