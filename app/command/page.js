@@ -4,6 +4,7 @@ import styles from "./command.module.css";
 import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { Today, Portfolio } from "./portfolio-view.js";
 import CommandLogin from "./login-view.js";
+import Acessos from "./acessos.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
 const sections = ["Hoje","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
@@ -232,10 +233,13 @@ export default function Command() {
         </form>
       </article>}
       {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
-        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
+        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
+          {project && !preview && <article className={styles.acessosCard}><h2>Acessos</h2>
+            {catalog.links?.[project] ? <Acessos links={catalog.links[project]} /> : <p>Sem endereço registado para este projeto.</p>}
+          </article>}
           <div className={styles.metrics}>
             <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
             {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>
