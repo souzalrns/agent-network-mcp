@@ -12,3 +12,7 @@ A PWA inicia em /command, em modo standalone, e permite navegar para /dashboard 
 
 ## Validação
 Executar npm test e npm run build. Conferir manifest, PNGs, headers do service worker e testar instalação no iPhone real. Não confundir o deploy da PWA com a implantação do PR #38. Não há novas dependências nem custos.
+
+### Consulta temporária sem login
+
+Em `/command`, visitantes sem sessão (API responde 401) entram automaticamente em demonstração de leitura, com dados fictícios locais. Não é uma sessão operacional: não consulta dados privados nem envia comandos, mensagens ou autorizações. A API e o Dashboard mantêm autenticação. Para voltar a exigir login na consulta, retirar a alternativa de demonstração em `app/command/page.js`. Preservar esta separação ao integrar o PR #38.

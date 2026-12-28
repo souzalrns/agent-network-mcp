@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import styles from "./command.module.css";
+import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
 const sections = ["Direção","Gabinete","Negócios","Projetos","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
@@ -13,6 +14,7 @@ const statusLabels = {
 export default function Command() {
   const [section,setSection]=useState("Projetos");
   const [tab,setTab]=useState("Visão geral");
+  const [preview, setPreview] = useState(false);
   const [catalog, setCatalog] = useState({ projects: [] });
   const [project, setProject] = useState("");
   const [workspace, setWorkspace] = useState(null);
@@ -26,6 +28,15 @@ export default function Command() {
     async function load() {
       try {
         const response = await fetch("/api/command", { signal: controller.signal });
+        if (shouldShowPreview(response.status)) {
+          if (!controller.signal.aborted) {
+            setPreview(true);
+            setCatalog(previewCatalog);
+            setProject(previewProject.id);
+            setWorkspace(previewWorkspace);
+          }
+          return;
+        }
         const data = await response.json();
         if (!controller.signal.aborted) setCatalog(data);
       } catch {
@@ -38,6 +49,7 @@ export default function Command() {
 
   useEffect(() => {
     if (!project) return;
+    if (preview) { setWorkspace(previewWorkspace); return; }
     const controller = new AbortController();
     async function load() {
       try {
@@ -50,7 +62,7 @@ export default function Command() {
     }
     load();
     return () => controller.abort();
-  }, [project, revision]);
+  }, [project, revision, preview]);
 
   async function save(event, type) {
     event.preventDefault();
@@ -66,6 +78,7 @@ export default function Command() {
   }
 
   async function write(input) {
+    if (preview) return false;
     setSaving(true);
     setWriteError("");
     try {
@@ -111,17 +124,17 @@ export default function Command() {
         </>}
         {mission.proof && <p>Prova de entrega · {mission.proof}</p>}
         {mission.reason && <p>{mission.reason}</p>}
-        {mission.status === "draft" && <button disabled={saving || !workspace.executionAvailable}
+        {mission.status === "draft" && <button disabled={preview || saving || !workspace.executionAvailable}
           onClick={() => write({ type: "queue", missionId: id, revision })}>Autorizar execução</button>}
-        {mission.status === "draft" && !workspace.executionAvailable && <p>São necessários dois fornecedores autorizados para este projeto.</p>}
-        {section !== "Auditoria" && mission.status === "validated" && <form className={styles.form} onSubmit={event => {
+        {!preview && mission.status === "draft" && !workspace.executionAvailable && <p>São necessários dois fornecedores autorizados para este projeto.</p>}
+        {!preview && section !== "Auditoria" && mission.status === "validated" && <form className={styles.form} onSubmit={event => {
           event.preventDefault();
           write({ type: "complete", missionId: id, revision, proof: new FormData(event.currentTarget).get("proof") });
         }}>
           <label>Prova de entrega<textarea name="proof" required maxLength={4000} /></label>
           <button disabled={saving}>Registar entrega</button>
         </form>}
-        {section === "Missões" && !["blocked", "completed"].includes(mission.status) && <details>
+        {!preview && section === "Missões" && !["blocked", "completed"].includes(mission.status) && <details>
           <summary>Bloquear missão</summary>
           <form className={styles.form} onSubmit={event => {
             event.preventDefault();
@@ -146,8 +159,9 @@ export default function Command() {
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
-      <div className={styles.top}><span>LRNS Command / {section}</span><a href="/dashboard">Painel</a></div>
-      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div><button disabled={!missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button></header>
+      <div className={styles.top}><span>LRNS Command / {section}</span><a href="/dashboard">{preview ? "Acesso operacional" : "Painel"}</a></div>
+      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div><button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button></header>
+      {preview && <div role="status" className={styles.notice}>Modo de demonstração · dados fictícios. Consulta sem login; operações reais permanecem protegidas.</div>}
       {(catalog.error || workspace?.error || writeError) && <div role="alert" className={styles.notice}>{writeError || workspace?.error || catalog.error}</div>}
       {catalog.projects?.length > 0 && <label className={styles.field}>Projeto
         <select value={project} disabled={saving} onChange={event => {
@@ -160,7 +174,7 @@ export default function Command() {
         </select>
       </label>}
       {project && !workspace && <p role="status">A carregar o projeto…</p>}
-      {draftOpen && missions && <article><h2>Nova missão</h2>
+      {!preview && draftOpen && missions && <article><h2>Nova missão</h2>
         <form className={styles.form} onSubmit={event => save(event, "draft")}>
           <label>Objetivo<textarea name="objective" required maxLength={4000} /></label>
           <label>Critérios de aceitação, um por linha<textarea name="criteria" required maxLength={10020} /></label>
@@ -192,10 +206,10 @@ export default function Command() {
       </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<article>
         <h2>Comunicação do projeto</h2>
         {messages ? <>
-          <form className={styles.form} onSubmit={event => save(event, "message")}>
+          {!preview && <form className={styles.form} onSubmit={event => save(event, "message")}>
             <label>Mensagem<textarea name="body" required maxLength={4000} /></label>
             <button disabled={saving}>Publicar mensagem</button>
-          </form>
+          </form>}
           {messages.length > 0 ? <ul className={styles.messages}>{messages.map(message => <li key={message.id}>
             <p>{message.body}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString("pt-PT")}</time>
           </li>)}</ul> : <p>Ainda não há mensagens.</p>}
