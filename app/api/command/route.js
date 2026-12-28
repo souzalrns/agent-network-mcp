@@ -29,9 +29,9 @@ function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-function database(request) {
+async function database(request) {
   try {
-    if (!sessaoValida(request.headers.get("cookie"))) {
+    if (!await sessaoValida(request.headers.get("cookie"))) {
       return json({ error: "Inicia sessão no painel." }, 401);
     }
   } catch {
@@ -45,7 +45,7 @@ function unavailable() {
 }
 
 export async function GET(request) {
-  const db = database(request);
+  const db = await database(request);
   if (db instanceof Response) return db;
 
   try {
@@ -79,7 +79,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const db = database(request);
+  const db = await database(request);
   if (db instanceof Response) return db;
   const site = request.headers.get("sec-fetch-site");
   const protocol = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.slice(0, -1);

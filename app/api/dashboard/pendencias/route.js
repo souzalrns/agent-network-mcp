@@ -11,7 +11,7 @@ function getClient() {
 export async function POST(request) {
   let authorized = false;
   try {
-    authorized = sessaoValida(request.headers.get("cookie"));
+    authorized = await sessaoValida(request.headers.get("cookie"));
   } catch (e) {
     return Response.json(
       { error: "Servico indisponivel: autenticacao nao configurada" },

@@ -21,7 +21,7 @@ export default function CommandLogin({ onDemo, onAuthenticated }) {
         body: JSON.stringify({ password }),
       });
       if (!response.ok) {
-        setError(response.status === 401 ? "Senha incorreta." : response.status === 429 ? "Aguarde antes de tentar novamente." : "Não foi possível iniciar sessão.");
+        setError(response.status === 401 ? "Senha incorreta." : response.status === 429 ? "Demasiadas tentativas. Aguarde 15 minutos." : "Não foi possível iniciar sessão.");
         return;
       }
       setPassword("");
@@ -43,6 +43,7 @@ export default function CommandLogin({ onDemo, onAuthenticated }) {
         {error && <p role="alert" className={styles.loginError}>{error}</p>}
         <button type="submit" disabled={busy || !password}>{busy ? "A entrar…" : "Entrar"}</button>
       </form>
+      <a className={styles.loginBack} href="/command/recuperar">Esqueci a senha</a>
       <button type="button" className={styles.loginDemo} onClick={onDemo} disabled={busy}>Consultar demonstração sem login</button>
     </main>
   </div>;

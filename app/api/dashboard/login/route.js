@@ -1,52 +1,28 @@
-import { createClient } from "@supabase/supabase-js";
 import {
-  verificarPassword,
-  assinarSessao,
-  assertSecret,
-  SESSION_MAX_AGE_SECONDS,
+  SENHA_MAXIMA, criarSessao, dbAcesso, mesmaOrigem, origemAnonima, reservarTentativa, resposta, verificarPassword,
 } from "../_lib/session.js";
 
-function getClient() {
-  return createClient(
-    process.env.SUPABASE_URL,
-    assertSecret()
-  );
-}
-
 export async function POST(request) {
+  if (!mesmaOrigem(request)) return resposta({ error: "Origem do pedido inválida" }, 403);
+  const corpo = await request.json().catch(() => null);
+  const password = corpo?.password;
+  if (typeof password !== "string" || !password) return resposta({ error: "Password em falta" }, 400);
+
   try {
-    assertSecret();
-  } catch (e) {
-    return Response.json(
-      { error: "Servico indisponivel: autenticacao nao configurada" },
-      { status: 503 }
-    );
+    const db = dbAcesso();
+    const ip = origemAnonima(request.headers);
+    if (!(await reservarTentativa(db, "login", ip))) {
+      return resposta({ error: "Demasiadas tentativas. Aguarda 15 minutos." }, 429, { "Retry-After": "900" });
+    }
+    const { data, error } = await db.from("dashboard_auth").select("password_hash").eq("id", 1).maybeSingle();
+    if (error) throw new Error("Autenticação indisponível");
+    if (!data || password.length > SENHA_MAXIMA || !verificarPassword(password, data.password_hash)) {
+      return resposta({ error: "Password incorreta" }, 401);
+    }
+    const cookie = await criarSessao(db);
+    await db.from("dashboard_tentativas").delete().eq("tipo", "login").eq("ip_hash", ip);
+    return resposta({ ok: true }, 200, { "Set-Cookie": cookie });
+  } catch {
+    return resposta({ error: "Serviço de autenticação indisponível" }, 503);
   }
-
-  const { password } = await request.json().catch(() => ({}));
-  if (!password) {
-    return Response.json({ error: "Password em falta" }, { status: 400 });
-  }
-
-  const supabase = getClient();
-  const { data, error } = await supabase
-    .from("dashboard_auth")
-    .select("password_hash")
-    .eq("id", 1)
-    .maybeSingle();
-
-  if (error || !data || !verificarPassword(password, data.password_hash)) {
-    return Response.json({ error: "Password incorreta" }, { status: 401 });
-  }
-
-  const expiraEm = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;
-  const token = assinarSessao(expiraEm);
-
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json",
-      "Set-Cookie": `dash_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}`,
-    },
-  });
 }
