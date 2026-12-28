@@ -125,6 +125,13 @@ export default function Command() {
     }
   }
 
+  async function signOut() {
+    setWriteError("");
+    const response = await fetch("/api/dashboard/logout", { method: "POST", cache: "no-store" }).catch(() => null);
+    if (response?.ok) window.location.reload();
+    else setWriteError("Não foi possível terminar a sessão. Tente novamente.");
+  }
+
   const isOverview = section === "Hoje" || section === "Portfólio" || section === "Negócios";
   function openProject(id) {
     setMissionFilter(null);
@@ -202,7 +209,7 @@ export default function Command() {
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
-      <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <a href="/dashboard">Painel</a>}</div>
+      <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <span className={styles.topActions}><a href="/dashboard">Painel</a><button className={styles.accessButton} onClick={signOut}>Sair</button></span>}</div>
       <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div>{!isOverview && <button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button>}</header>
       {preview && <div role="status" className={styles.notice}>Consulta sem login · plano e referências públicas. As missões de demonstração são fictícias; operações reais permanecem protegidas.</div>}
       {(catalog.error || workspace?.error || writeError) && <div role="alert" className={styles.notice}>{writeError || workspace?.error || catalog.error}</div>}

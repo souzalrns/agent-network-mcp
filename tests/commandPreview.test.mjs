@@ -17,6 +17,6 @@ test('consulta de demonstração bloqueia gravações e API continua autenticada
   const api = readFileSync(new URL('../app/api/command/route.js', import.meta.url), 'utf8');
   assert.match(page, /async function write\(input\) \{\s*if \(preview\) return false;/);
   assert.match(page, /if \(preview\) \{ setWorkspace\(previewWorkspace\); return; \}/);
-  assert.match(api, /if \(!sessaoValida\(request.headers.get\("cookie"\)\)\)/);
-  assert.equal((api.match(/const db = database\(request\)/g) || []).length, 2);
+  assert.match(api, /if \(!await sessaoValida\(request.headers.get\("cookie"\)\)\)/);
+  assert.equal((api.match(/const db = await database\(request\)/g) || []).length, 2);
 });
