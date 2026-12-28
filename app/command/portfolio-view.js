@@ -1,6 +1,7 @@
 "use client";
 import { workOrder, portfolioGroups, planUrl, pendingUrl, matchPortfolioProject } from './portfolio.mjs';
 import styles from './command.module.css';
+import Acessos from './acessos.js';
 
 export function Today({ onPortfolio, onMissions, preview }) {
   return <div className={styles.today}>
@@ -31,7 +32,7 @@ export function Today({ onPortfolio, onMissions, preview }) {
   </div>;
 }
 
-export function Portfolio({ projects, preview, catalogError, onProject, onLogin }) {
+export function Portfolio({ projects, links = {}, preview, catalogError, onProject, onLogin }) {
   const realCatalog = preview ? [] : projects ?? [];
   const matchedIds = new Set(portfolioGroups.flatMap(group => group.items.map(item => matchPortfolioProject(item, realCatalog)?.id).filter(Boolean)));
   return <div className={styles.today}>
@@ -48,6 +49,7 @@ export function Portfolio({ projects, preview, catalogError, onProject, onLogin 
             <div className={styles.portfolioTitle}><h3>{item.title}</h3><span className={styles.portfolioTag}>{item.plan}</span></div>
             <p>{item.kind}</p>
             <p><strong>Próximo passo proposto</strong><br/>{item.next}</p>
+            {!preview && <Acessos links={links[item.operationalId ?? item.id]} />}
             {operational && <button onClick={() => onProject(String(operational.id))}>Abrir projeto operacional</button>}
             <a href={item.source} target="_blank" rel="noreferrer">Repositório público ↗</a>
           </article>;
