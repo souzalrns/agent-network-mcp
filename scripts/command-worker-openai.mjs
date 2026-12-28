@@ -41,6 +41,7 @@ export async function runOnce({ env = process.env, fetchImpl = fetch, codex = de
 
   // role "review": este worker só fiscaliza; nunca assume execuções novas.
   const claimed = await call({ type: "claim", project: env.COMMAND_PROJECT, role: "review" });
+  if (claimed.status === 423) return { status: "parado", reason: "Execução parada no Command." };
   if (!claimed.ok) return { status: "erro", reason: `claim ${claimed.status}` };
   const task = claimed.data?.task;
   if (!task) return { status: "sem-trabalho" };

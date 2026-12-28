@@ -1,5 +1,6 @@
 import { getClient } from "../../../../lib/memory.js";
 import { transition } from "../../../../lib/commandMission.mjs";
+import { execucaoLigada } from "../../../../lib/commandPausa.js";
 import { missionFields, saveTransition } from "../../../../lib/commandStore.js";
 import { isCommandProject } from "../../../../lib/commandProjects.js";
 import { workerSchema } from "../../../../lib/commandWorkerSchema.js";
@@ -17,6 +18,10 @@ async function claim(db, projectId, provider, role) {
     .or((role === "review" ? [
       `and(mission->>status.eq.review,mission->>executor.neq.${provider},mission->>lease.is.null)`,
       `and(mission->>status.eq.review,mission->lease->expiresAt.lte.${now})`,
+    ] : role === "execute" ? [
+      "mission->>status.eq.queued",
+      `and(mission->>status.eq.correction,mission->>executor.eq.${provider})`,
+      `and(mission->>status.eq.running,mission->lease->expiresAt.lte.${now})`,
     ] : [
       "mission->>status.eq.queued",
       `and(mission->>status.eq.correction,mission->>executor.eq.${provider})`,
@@ -35,7 +40,7 @@ async function claim(db, projectId, provider, role) {
       ? candidate.status === "review" && candidate.executor !== provider && !candidate.lease
       : candidate.status === "queued" ||
         (candidate.status === "correction" && candidate.executor === provider) ||
-        (candidate.status === "review" && candidate.executor !== provider && !candidate.lease);
+        (role !== "execute" && candidate.status === "review" && candidate.executor !== provider && !candidate.lease);
     if (!canClaim && candidate === row.mission) continue;
     const next = canClaim ? transition(candidate, { type: "claim", provider }, now) : candidate;
     const saved = await saveTransition(db, row, next);
@@ -63,6 +68,7 @@ export async function POST(request) {
   if (!db) return json({ error: "Base de dados indisponível." }, 503);
 
   try {
+    if (!await execucaoLigada(db)) return json({ error: "Execução parada no Command." }, 423);
     if (event.type === "claim") return json({ task: await claim(db, event.project, worker.provider, event.role) });
     const { data: row, error } = await db.from("command_missions")
       .select(missionFields).eq("id", event.missionId).eq("project_id", event.project).maybeSingle();
