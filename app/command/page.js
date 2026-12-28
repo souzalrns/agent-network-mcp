@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./command.module.css";
 import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { Today, Portfolio } from "./portfolio-view.js";
+import CoordinationView from "./coordination-view.js";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
@@ -254,7 +255,7 @@ export default function Command() {
             <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>{missions ? `${filterMissions(missions, "draft").length} por autorizar` : "Sem dados de autorizações disponíveis."}</p><button disabled={!missions} onClick={() => openMissionFilter("draft")}>Consultar autorizações</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
           </div>
         </>:tab==="Missões"?missionList:<article><h2>{tab}</h2><p>Sem dados disponíveis nesta área.</p></article>}
-      </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<article>
+      </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<><CoordinationView preview={preview}/><article>
         <h2>Comunicação do projeto</h2>
         {messages ? <>
           {!preview && <form className={styles.form} onSubmit={event => save(event, "message")}>
@@ -265,7 +266,7 @@ export default function Command() {
             <p>{message.body}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString("pt-PT")}</time>
           </li>)}</ul> : <p>Ainda não há mensagens.</p>}
         </> : <p>Seleciona um projeto para consultar as mensagens.</p>}
-      </article>:<article><h2>{section}</h2><p>Área prevista na navegação. Funcionalidade ainda não implementada.</p></article>}
+      </article></>:<article><h2>{section}</h2><p>Área prevista na navegação. Funcionalidade ainda não implementada.</p></article>}
     </main>
   </div>;
 }
