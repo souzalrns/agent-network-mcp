@@ -29,6 +29,8 @@ Scripts e rota reais, Postgres 16 e PostgREST 12, executáveis `claude` e `codex
 
 Repetir: `tests/e2e/ensaio-ias.local.mjs` (`ENSAIO_URL`, `ENSAIO_BIN`), com `memory/command.sql` e `project_state` num Postgres local.
 
+**Capacidades por credencial (29/12/2026):** cada credencial de `COMMAND_WORKERS` leva agora `roles`; o servidor recusa (403) o que ela não pode fazer, seja qual for o papel pedido. Coberto por `tests/commandWorkerCapacidades.test.mjs`, na rota real com base simulada. O ensaio da tabela é anterior a esta mudança e não foi repetido; para o repetir, `COMMAND_WORKERS` precisa de `roles` (`["execute"]` no executor, `["review"]` no fiscalizador).
+
 **O que isto não prova:** a qualidade das respostas do Claude e do Codex reais, a sessão deles na máquina onde vão correr, nem uma cópia de segurança da base de produção.
 
 ## Como uma sessão nova retoma o trabalho

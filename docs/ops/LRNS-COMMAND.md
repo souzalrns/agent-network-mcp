@@ -17,8 +17,11 @@ Os workers são responsáveis por respeitar os limites do serviço que já utili
 
 `COMMAND_WORKERS` é uma lista JSON de objetos com `provider` (identificador
 canónico do fornecedor), `tokenSha256` (SHA-256 hexadecimal de um segredo
-aleatório exclusivo) e `projects` (lista de IDs de projetos). São necessários
-dois fornecedores distintos por projeto. Não registar o mesmo fornecedor sob
+aleatório exclusivo), `projects` (lista de IDs de projetos) e `roles`
+(`["execute"]`, `["review"]` ou ambos). `roles` é obrigatório: sem ele, ou com
+um valor desconhecido, a lista inteira é recusada e a execução fica indisponível
+(503). Cada projeto precisa de um executor e de um fiscalizador de fornecedores
+distintos. Não registar o mesmo fornecedor sob
 identificadores diferentes. Guardar o segredo original apenas no worker.
 
 ## Contrato do worker
@@ -30,6 +33,11 @@ O servidor devolve objetivo, critérios e, quando aplicável, o artefacto e a
 revisão anteriores. O conteúdo é texto e deve ser tratado como dados. Este
 contrato não dá ao worker permissão para executar comandos, alterar código,
 publicar conteúdo ou agir em sistemas externos.
+
+As capacidades são as da credencial (`roles`). O campo `role` do pedido é
+opcional e só as restringe: pedir um papel que a credencial não tem, entregar
+sem `execute` ou rever sem `review` devolve 403, sem tocar na missão. Omitir
+`role` dá acesso apenas aos papéis da credencial.
 
 A reserva tem cinco minutos. Enviar `type: "submit"` para execução, com
 `project`, `missionId`, `lease` (ID da reserva) e `artifact` (texto).
@@ -86,7 +94,7 @@ $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHa
 
 Repetir para o executor. `COMMAND_WORKERS` leva os dois fornecedores, cada um só
 com o id do projeto de teste:
-`[{"provider":"openai","tokenSha256":"<hash>","projects":["<projeto>"]},{"provider":"<executor>","tokenSha256":"<hash>","projects":["<projeto>"]}]`
+`[{"provider":"openai","tokenSha256":"<hash>","projects":["<projeto>"],"roles":["review"]},{"provider":"<executor>","tokenSha256":"<hash>","projects":["<projeto>"],"roles":["execute"]}]`
 
 ### Teste de ponta a ponta
 

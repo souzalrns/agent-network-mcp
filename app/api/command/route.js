@@ -3,7 +3,7 @@ import { getClient } from "../../../lib/memory.js";
 import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
 import { isCommandProject } from "../../../lib/commandProjects.js";
-import { commandWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
+import { commandWorkers, projectReady } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
 const projectId = z.string().trim().min(1).max(200);
@@ -71,7 +71,7 @@ export async function GET(request) {
     return json({
       missions: missions.data.map(missionView),
       messages: messages.data,
-      executionAvailable: eligibleWorkers(commandWorkers(), project).length >= 2,
+      executionAvailable: projectReady(commandWorkers(), project),
     });
   } catch {
     return unavailable();
@@ -111,8 +111,8 @@ export async function POST(request) {
     }
 
     if (type !== "message") {
-      if (type === "queue" && eligibleWorkers(commandWorkers(), project).length < 2) {
-        return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
+      if (type === "queue" && !projectReady(commandWorkers(), project)) {
+        return json({ error: "O projeto requer um executor e um fiscalizador de fornecedores diferentes." }, 503);
       }
       const { data: row, error: readError } = await db.from("command_missions")
         .select(missionFields).eq("id", input.data.missionId).eq("project_id", project).maybeSingle();
