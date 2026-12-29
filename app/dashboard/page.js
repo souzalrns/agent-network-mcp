@@ -379,6 +379,7 @@ export default function DashboardPage() {
           >
             {aLogar ? "A entrar…" : "Entrar"}
           </button>
+          <a href="/command/recuperar" style={{ display: "block", textAlign: "center", padding: "14px 0 0", color: CORES.texto, fontSize: 13 }}>Esqueci a senha</a>
         </form>
       </main>
     );

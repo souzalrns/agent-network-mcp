@@ -4,6 +4,7 @@ import styles from "./command.module.css";
 import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { Today, Portfolio } from "./portfolio-view.js";
 import CommandLogin from "./login-view.js";
+import Acessos from "./acessos.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
 const sections = ["Hoje","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
@@ -125,6 +126,13 @@ export default function Command() {
     }
   }
 
+  async function signOut() {
+    setWriteError("");
+    const response = await fetch("/api/dashboard/logout", { method: "POST", cache: "no-store" }).catch(() => null);
+    if (response?.ok) window.location.reload();
+    else setWriteError("Não foi possível terminar a sessão. Tente novamente.");
+  }
+
   const isOverview = section === "Hoje" || section === "Portfólio" || section === "Negócios";
   function openProject(id) {
     setMissionFilter(null);
@@ -202,7 +210,7 @@ export default function Command() {
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
-      <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <a href="/dashboard">Painel</a>}</div>
+      <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <span className={styles.topActions}><a href="/dashboard">Painel</a><button className={styles.accessButton} onClick={signOut}>Sair</button></span>}</div>
       <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div>{!isOverview && <button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button>}</header>
       {preview && <div role="status" className={styles.notice}>Consulta sem login · plano e referências públicas. As missões de demonstração são fictícias; operações reais permanecem protegidas.</div>}
       {(catalog.error || workspace?.error || writeError) && <div role="alert" className={styles.notice}>{writeError || workspace?.error || catalog.error}</div>}
@@ -225,10 +233,13 @@ export default function Command() {
         </form>
       </article>}
       {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
-        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
+        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
+          {project && !preview && <article className={styles.acessosCard}><h2>Acessos</h2>
+            {catalog.links?.[project] ? <Acessos links={catalog.links[project]} /> : <p>Sem endereço registado para este projeto.</p>}
+          </article>}
           <div className={styles.metrics}>
             <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
             {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>
