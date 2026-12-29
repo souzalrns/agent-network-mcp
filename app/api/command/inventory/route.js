@@ -1,5 +1,5 @@
 import { getClient } from "../../../../lib/memory.js";
-import { montarInventario } from "../../../../lib/commandInventory.mjs";
+import { lerTudo, montarInventario } from "../../../../lib/commandInventory.mjs";
 import { sessaoValida } from "../../dashboard/_lib/session.js";
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -11,13 +11,14 @@ export async function GET(request) {
     const db = getClient();
     if (!db) return json({ error: "A base de dados está indisponível." }, 503);
     const [projects, pendencias] = await Promise.all([
-      db.from("projects").select("id, name, status").order("name"),
-      db.from("pendencias_negocio")
-        .select("id, titulo, area_slug, prioridade, prazo, status, bloqueado_por, requer_intervencao_humana, updated_at")
-        .neq("status", "concluido").limit(1000),
+      lerTudo(() => db.from("projects").select("id, name, status")),
+      // A Vianna Gestão nem sequer é lida; montarInventario volta a excluí-la.
+      lerTudo(() => db.from("pendencias_negocio")
+        .select("id, titulo, area_slug, tipo, prioridade, prazo, status, bloqueado_por, requer_intervencao_humana, updated_at")
+        .or("area_slug.is.null,area_slug.not.ilike.*vianna*gest*")),
     ]);
-    if (projects.error || pendencias.error) return json({ error: "O inventário está indisponível." }, 503);
-    return json(montarInventario(projects.data, pendencias.data));
+    return json(montarInventario(projects.linhas, pendencias.linhas,
+      { projects: projects.completo, pendencias_negocio: pendencias.completo }));
   } catch {
     return json({ error: "O inventário está indisponível." }, 503);
   }
