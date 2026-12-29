@@ -1,81 +1,16 @@
 // Capacidades por credencial, testadas na rota real de /api/command/worker.
-// O Supabase é simulado em memória (fetch); nenhum serviço nem IA é chamado.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
-import { SUPABASE_URL } from "./_fakes.mjs";
+import { randomUUID } from "node:crypto";
+import { base, configurar, credencial, criar, estado, ligar, parecer, pedir, reiniciar, reserva } from "./_commandFake.mjs";
 
-process.env.SUPABASE_URL = SUPABASE_URL;
-process.env.SUPABASE_SERVICE_ROLE_KEY = "ficticia";
-const { POST } = await import("../app/api/command/worker/route.js");
 const { commandWorkers, projectReady } = await import("../lib/commandWorkers.js");
-
-const token = { executor: "e".repeat(40), fiscal: "f".repeat(40), misto: "m".repeat(40) };
-const credencial = (nome, roles, projects = ["teste"]) => ({
-  provider: nome, projects, roles, tokenSha256: createHash("sha256").update(token[nome]).digest("hex"),
-});
-const base = () => [credencial("executor", ["execute"]), credencial("fiscal", ["review"])];
-const configurar = workers => { process.env.COMMAND_WORKERS = JSON.stringify(workers); };
-
-let missoes, ligada, acessos;
-
-// Avalia só os operadores que a rota usa no filtro `or` do PostgREST.
-function cumpre(m, filtro) {
-  if (filtro.startsWith("and(")) return partir(filtro.slice(4, -1)).every(f => cumpre(m, f));
-  const [, campo, op, valor] = filtro.match(/^(.+?)\.(eq|neq|is|lte)\.(.+)$/) ?? assert.fail(`filtro não previsto: ${filtro}`);
-  const real = { "mission->>status": m.status, "mission->>executor": m.executor, "mission->>lease": m.lease, "mission->lease->expiresAt": m.lease?.expiresAt }[campo];
-  if (op === "is") return real == null;
-  if (real == null) return false;
-  return op === "eq" ? real === valor : op === "neq" ? real !== valor : real <= Number(valor);
-}
-function partir(texto) {
-  const partes = [""];
-  let nivel = 0;
-  for (const c of texto) {
-    if (c === "(") nivel++;
-    if (c === ")") nivel--;
-    if (c === "," && !nivel) partes.push(""); else partes[partes.length - 1] += c;
-  }
-  return partes;
-}
-
-globalThis.fetch = async (input, init = {}) => {
-  acessos++;
-  const url = new URL(typeof input === "string" ? input : input.url);
-  const q = nome => url.searchParams.get(nome)?.replace(/^eq\./, "");
-  if (url.pathname.endsWith("/project_state")) return Response.json(ligada ? [{ value: { ligada: true } }] : []);
-  assert.ok(url.pathname.endsWith("/command_missions"), url.pathname);
-  let linhas = missoes.filter(l => l.project_id === q("project_id") && (!q("id") || l.id === q("id")));
-  if (init.method === "PATCH") {
-    linhas = linhas.filter(l => l.revision === Number(q("revision")));
-    for (const l of linhas) Object.assign(l, JSON.parse(init.body));
-  } else if (url.searchParams.get("or")) {
-    const filtros = partir(url.searchParams.get("or").slice(1, -1));
-    linhas = linhas.filter(l => filtros.some(f => cumpre(l.mission, f)));
-  }
-  return Response.json(structuredClone(linhas));
-};
-
-const criar = (mission = {}) => {
-  const linha = { id: randomUUID(), project_id: "teste", revision: 0, mission: { status: "queued", objective: "Resumo fictício", criteria: ["Indicar a fonte"], additionalBudget: 0, ...mission } };
-  missoes.push(linha);
-  return linha;
-};
-const pedir = async (quem, corpo) => {
-  const r = await POST(new Request("http://teste/api/command/worker", {
-    method: "POST", headers: { Authorization: `Bearer ${token[quem]}` }, body: JSON.stringify({ project: "teste", ...corpo }),
-  }));
-  return { ...(await r.json()), status: r.status };
-};
-const reserva = (role, provider, expiresAt = Date.now() + 60_000) => ({ id: randomUUID(), role, provider, expiresAt });
-const parecer = { type: "review", conformity: true, quality: true, evidence: ["Fonte indicada"] };
-
-beforeEach(() => { missoes = []; ligada = true; acessos = 0; configurar(base()); });
+beforeEach(reiniciar);
 
 test("credencial só executora não reserva revisão, com role explícito ou omitido", async () => {
   const linha = criar({ status: "review", executor: "outro", artifact: "Texto" });
   assert.equal((await pedir("executor", { type: "claim", role: "review" })).status, 403);
-  assert.equal(acessos, 0, "a recusa acontece antes de tocar na base");
+  assert.equal(estado.acessos, 0, "a recusa acontece antes de tocar na base");
   for (const pedido of [{ type: "claim" }, { type: "claim", role: "execute" }]) {
     assert.deepEqual(await pedir("executor", pedido), { status: 200, task: null });
   }
@@ -157,7 +92,7 @@ test("mantém-se a recusa por projeto, credencial, parada e reserva inválida ou
   linha.mission.lease.expiresAt = 1;
   assert.equal((await pedir("executor", { ...envio, lease: lease.id })).status, 409);
   assert.equal(linha.revision, 0);
-  ligada = false;
+  ligar(false);
   assert.equal((await pedir("executor", { type: "claim" })).status, 423);
 });
 
@@ -185,4 +120,34 @@ test("o projeto precisa de executor e fiscalizador de fornecedores diferentes", 
   assert.equal(pronto(credencial("misto", ["execute", "review"]), credencial("fiscal", ["review"])), true);
   configurar([credencial("executor", ["execute"]), credencial("misto", ["execute"])]);
   assert.equal((await pedir("executor", { type: "claim" })).status, 503);
+});
+
+test("A=[execute,review] e B=[execute]: A não assume execução, porque só A fiscaliza", async () => {
+  configurar([credencial("misto", ["execute", "review"]), credencial("executor", ["execute"])]);
+  assert.equal(projectReady(commandWorkers(), "teste"), true);
+  const linhas = [criar(), criar({ status: "correction", executor: "misto", artifact: "Texto" }),
+    criar({ status: "running", executor: "misto", lease: reserva("execution", "misto", 1) }),
+    criar({ status: "running", executor: "executor", lease: reserva("execution", "executor", 1) })];
+  for (const pedido of [{ type: "claim" }, { type: "claim", role: "execute" }]) {
+    assert.deepEqual(await pedir("misto", pedido), { status: 200, task: null });
+  }
+  assert.deepEqual(linhas.map(l => l.revision), [0, 0, 0, 0], "nova, correção e retomas ficam intactas");
+
+  // B executa e A fiscaliza: o fluxo legítimo continua.
+  const { task } = await pedir("executor", { type: "claim" });
+  assert.equal(task.id, linhas[0].id);
+  await pedir("executor", { type: "submit", missionId: task.id, lease: task.lease.id, artifact: "Texto" });
+  assert.equal((await pedir("executor", { type: "claim", role: "review" })).status, 403);
+  const revisao = (await pedir("misto", { type: "claim" })).task;
+  assert.equal(revisao.id, task.id);
+  assert.equal((await pedir("misto", { ...parecer, missionId: task.id, lease: revisao.lease.id })).status, 200);
+  assert.equal(linhas[0].mission.status, "validated");
+});
+
+test("um fiscalizador de outro projeto não conta como parceiro", async () => {
+  configurar([credencial("misto", ["execute", "review"]), credencial("executor", ["execute"]), credencial("fiscal", ["review"], ["vizinho"])]);
+  criar();
+  assert.equal((await pedir("misto", { type: "claim" })).task, null);
+  configurar([credencial("misto", ["execute", "review"]), credencial("executor", ["execute"]), credencial("fiscal", ["review"])]);
+  assert.notEqual((await pedir("misto", { type: "claim" })).task, null);
 });

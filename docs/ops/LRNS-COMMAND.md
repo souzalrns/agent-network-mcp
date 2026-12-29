@@ -39,6 +39,28 @@ opcional e só as restringe: pedir um papel que a credencial não tem, entregar
 sem `execute` ou rever sem `review` devolve 403, sem tocar na missão. Omitir
 `role` dá acesso apenas aos papéis da credencial.
 
+Uma credencial só reserva execução (missão nova, correção ou retoma) se houver
+no mesmo projeto uma credencial **de outro fornecedor** com `review`. Exemplo:
+com A=`["execute","review"]` e B=`["execute"]`, B executa e A fiscaliza; A recebe
+`task: null` ao pedir execução, porque ninguém poderia fiscalizar A.
+
+### Parada
+
+`GET/POST /api/command/pausa`, com a sessão do painel. Há um interruptor geral
+(`{"ligada":false}`) e um por projeto (`{"ligada":false,"project":"<id>"}`). Só
+há execução com **os dois** ligados; sem registo, ou se a leitura falhar, está
+parada. Ao ligar pela primeira vez é preciso ligar o geral e cada projeto.
+
+- Quando a parada responde 200, nenhuma reserva, entrega ou revisão posterior é
+  aceite nesse âmbito (423; ou 409/`task: null` para um pedido que ia a meio).
+  Uma gravação que chegou antes dessa resposta fica válida e inteira.
+- Se responder 503, a parada não está confirmada: repetir o pedido.
+- **Parar não interrompe um processo de IA já em curso.** O subprocesso do Claude
+  ou do Codex continua até acabar e gasta a quota correspondente; só o resultado
+  é recusado. Para o interromper é preciso terminá-lo na máquina onde corre.
+- A parada avança a revisão das missões ativas: no painel, uma ação aberta antes
+  da parada pode responder «A missão foi alterada» e pedir para recarregar.
+
 A reserva tem cinco minutos. Enviar `type: "submit"` para execução, com
 `project`, `missionId`, `lease` (ID da reserva) e `artifact` (texto).
 Para revisão, enviar `type: "review"` com os mesmos identificadores e

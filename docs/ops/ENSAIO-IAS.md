@@ -8,7 +8,7 @@
 | Executor (`anthropic`) | `scripts/command-worker-claude.mjs` | Novo. Só texto, sem ferramentas, sem MCP |
 | Fiscalizador (`openai`) | `scripts/command-worker-openai.mjs` | Já existia |
 | Fila, reservas, histórico | `app/api/command/worker` | Já existia; ganhou `role: "execute"` e a parada |
-| Botão de parada | `GET/POST /api/command/pausa` | Novo. **Parado por omissão** |
+| Botão de parada | `GET/POST /api/command/pausa` | Novo. Geral e por projeto. **Parado por omissão** |
 | Leitura da fila de trabalho | `scripts/fila-trabalho.mjs` | Novo. Só leitura |
 
 Os dois workers usam a quota dos planos já pagos e recusam-se a correr se encontrarem uma chave de API no ambiente.
@@ -29,7 +29,11 @@ Scripts e rota reais, Postgres 16 e PostgREST 12, executáveis `claude` e `codex
 
 Repetir: `tests/e2e/ensaio-ias.local.mjs` (`ENSAIO_URL`, `ENSAIO_BIN`), com `memory/command.sql` e `project_state` num Postgres local.
 
-**Capacidades por credencial (29/12/2026):** cada credencial de `COMMAND_WORKERS` leva agora `roles`; o servidor recusa (403) o que ela não pode fazer, seja qual for o papel pedido. Coberto por `tests/commandWorkerCapacidades.test.mjs`, na rota real com base simulada. O ensaio da tabela é anterior a esta mudança e não foi repetido; para o repetir, `COMMAND_WORKERS` precisa de `roles` (`["execute"]` no executor, `["review"]` no fiscalizador).
+**Capacidades por credencial (29/12/2026):** cada credencial de `COMMAND_WORKERS` leva agora `roles`; o servidor recusa (403) o que ela não pode fazer, seja qual for o papel pedido. Coberto por `tests/commandWorkerCapacidades.test.mjs`, na rota real com base simulada. Para repetir o ensaio, `COMMAND_WORKERS` precisa de `roles` (`["execute"]` no executor, `["review"]` no fiscalizador).
+
+**Repetido em 29/12/2026**, já com `roles` e parada por projeto (Postgres 16, PostgREST 12.2.3, `next start`, IAs falsas): os 20 pontos do ensaio passam. O servidor deve correr com `--keepAliveTimeout 120000`; sem isso o próprio teste perde a ligação enquanto espera pelos workers.
+
+**Parada e concorrência (29/12/2026):** `tests/commandParada.test.mjs` mete a parada entre cada par de passos do worker. `tests/e2e/parada-concorrencia.local.mjs` repete-o com pedidos simultâneos em Postgres e PostgREST reais: em 100 voltas, 813 pedidos com gravação, 987 sem gravação e 0 mudanças depois de a parada estar confirmada. Sem a barreira de `lib/commandPausa.js`, o mesmo teste encontra mudanças indevidas em 68 das 100 voltas.
 
 **O que isto não prova:** a qualidade das respostas do Claude e do Codex reais, a sessão deles na máquina onde vão correr, nem uma cópia de segurança da base de produção.
 

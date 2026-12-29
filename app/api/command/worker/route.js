@@ -4,13 +4,24 @@ import { execucaoLigada } from "../../../../lib/commandPausa.js";
 import { missionFields, saveTransition } from "../../../../lib/commandStore.js";
 import { isCommandProject } from "../../../../lib/commandProjects.js";
 import { workerSchema } from "../../../../lib/commandWorkerSchema.js";
-import { authenticateWorker, commandWorkers, projectReady, rolesForEvent } from "../../../../lib/commandWorkers.js";
+import { authenticateWorker, commandWorkers, hasReviewerFor, projectReady, rolesForEvent } from "../../../../lib/commandWorkers.js";
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+class Parada extends Error {}
+
+// Chamar sempre depois de ler a missão e antes de gravar: ver a barreira em commandPausa.js.
+async function exigirLigada(db, project) {
+  if (!await execucaoLigada(db, project)) throw new Parada();
+}
+
 async function claim(db, projectId, provider, roles) {
+  if (!roles.length) {
+    await exigirLigada(db, projectId);
+    return null;
+  }
   const now = Date.now();
   const executes = roles.includes("execute");
   const reviews = roles.includes("review");
@@ -30,6 +41,7 @@ async function claim(db, projectId, provider, roles) {
     ].join(","))
     .order("updated_at").order("id").limit(20);
   if (error) throw new Error("Command queue unavailable");
+  await exigirLigada(db, projectId);
 
   for (const row of data) {
     let candidate = row.mission;
@@ -69,11 +81,15 @@ export async function POST(request) {
   if (!db) return json({ error: "Base de dados indisponível." }, 503);
 
   try {
-    if (!await execucaoLigada(db)) return json({ error: "Execução parada no Command." }, 423);
-    if (event.type === "claim") return json({ task: await claim(db, event.project, worker.provider, roles) });
+    if (event.type === "claim") {
+      // Vale para missões novas, correções e retomas: sem outro fiscalizador, a entrega ficaria sem revisão.
+      const usable = roles.filter(role => role !== "execute" || hasReviewerFor(workers, event.project, worker.provider));
+      return json({ task: await claim(db, event.project, worker.provider, usable) });
+    }
     const { data: row, error } = await db.from("command_missions")
       .select(missionFields).eq("id", event.missionId).eq("project_id", event.project).maybeSingle();
     if (error) throw new Error("Command storage unavailable");
+    await exigirLigada(db, event.project);
     if (!row) return json({ error: "Missão inexistente." }, 404);
     let next;
     try {
@@ -83,7 +99,8 @@ export async function POST(request) {
     }
     const saved = await saveTransition(db, row, next);
     return saved ? json({ status: saved.mission.status }) : json({ error: "A missão foi alterada." }, 409);
-  } catch {
+  } catch (erro) {
+    if (erro instanceof Parada) return json({ error: "Execução parada no Command." }, 423);
     return json({ error: "Fila indisponível." }, 503);
   }
 }
