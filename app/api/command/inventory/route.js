@@ -12,7 +12,7 @@ export async function GET(request) {
     if (!db) return json({ error: "A base de dados está indisponível." }, 503);
     const [projects, pendencias] = await Promise.all([
       lerTudo(() => db.from("projects").select("id, name, status")),
-      // A Vianna Gestão nem sequer é lida; montarInventario volta a excluí-la.
+      // As pendências da Vianna Gestão não são lidas; em `projects`, só montarInventario a exclui.
       lerTudo(() => db.from("pendencias_negocio")
         .select("id, titulo, area_slug, tipo, prioridade, prazo, status, bloqueado_por, requer_intervencao_humana, updated_at")
         .or("area_slug.is.null,area_slug.not.ilike.*vianna*gest*")),

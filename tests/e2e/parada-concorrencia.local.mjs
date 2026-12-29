@@ -1,4 +1,4 @@
-// Corridas entre parar, reservar e entregar, com as rotas reais e Postgres/PostgREST reais.
+// Corridas entre parar, reservar, entregar e religar, com as rotas reais e Postgres/PostgREST reais.
 // Nenhuma IA é chamada e os dados são fictícios. Recusa-se a correr fora desta máquina.
 // Uso: POSTGREST_URL=http://127.0.0.1:3999 node tests/e2e/parada-concorrencia.local.mjs [voltas]
 // A base precisa de memory/schema.sql, memory/command.sql e das tabelas `projects` e `dashboard_sessoes`.
@@ -38,7 +38,11 @@ const pedir = async (quem, corpo) => {
 };
 const mudar = async corpo => {
   const r = await pausa(new Request("http://teste/p", { method: "POST", headers: { cookie: `dash_session=${sessao}`, "sec-fetch-site": "same-origin" }, body: JSON.stringify(corpo) }));
-  if (r.status !== 200) throw new Error(`pausa ${r.status}: ${await r.text()}`);
+  return { s: r.status, d: await r.json() };
+};
+const mudarOk = async corpo => {
+  const r = await mudar(corpo);
+  if (r.s !== 200) throw new Error(`pausa ${r.s}: ${JSON.stringify(r.d)}`);
 };
 
 await gravar("projects", [{ id: "teste", name: "Teste" }, { id: "lrnsdigital", name: "Interno" }]);
@@ -48,8 +52,8 @@ const voltas = Number(process.argv[2] ?? 60);
 const total = { gravadas: 0, recusadas: 0, violacoes: 0 };
 for (let v = 0; v < voltas; v++) {
   await ok(await rest("/command_missions?id=not.is.null", { method: "DELETE" }));
-  await mudar({ ligada: true });
-  await mudar({ ligada: true, project: "teste" });
+  await mudarOk({ ligada: true });
+  await mudarOk({ ligada: true, project: "teste" });
   const contrato = { objective: "Resumo fictício", criteria: ["Indicar a fonte"], additionalBudget: 0 };
   const entregas = Array.from({ length: 8 }, () => ({ id: randomUUID(), lease: randomUUID() }));
   await gravar("command_missions", [
@@ -64,7 +68,7 @@ for (let v = 0; v < voltas; v++) {
     ...Array.from({ length: 4 }, () => () => pedir("fiscal", { type: "claim" })),
   ].map(async f => { await esperar(Math.random() * 25); return f(); });
   await esperar(Math.random() * 25);
-  await mudar(v % 2 ? { ligada: false } : { ligada: false, project: "teste" });
+  await mudarOk(v % 2 ? { ligada: false } : { ligada: false, project: "teste" });
   // A partir daqui a parada está confirmada: nada mais pode mudar.
   const confirmado = JSON.stringify(await missoes());
   const respostas = await Promise.all(pedidos);
@@ -76,4 +80,23 @@ for (let v = 0; v < voltas; v++) {
 }
 console.log(JSON.stringify({ voltas, ...total }));
 if (!total.gravadas || !total.recusadas) throw new Error("O teste não chegou a cruzar a parada com os pedidos.");
-process.exitCode = total.violacoes ? 1 : 0;
+
+// Parar e religar ao mesmo tempo, no mesmo âmbito. Uma parada com 200 nunca pode trazer o
+// interruptor ligado, e um 409 só pode aparecer porque o religar entrou depois dela.
+const religar = { confirmadas: 0, conflitos: 0, falsas: 0 };
+for (let v = 0; v < voltas; v++) {
+  const ambito = v % 2 ? {} : { project: "teste" };
+  await mudarOk({ ligada: true });
+  await mudarOk({ ligada: true, project: "teste" });
+  const [parar, ligar] = await Promise.all([
+    mudar({ ligada: false, ...ambito }),
+    esperar(Math.random() * 25).then(() => mudar({ ligada: true, ...ambito })),
+  ]);
+  if (ligar.s !== 200 || ![200, 409].includes(parar.s)) throw new Error(`resposta inesperada ${parar.s}/${ligar.s}`);
+  if (parar.s === 409) religar.conflitos++;
+  else if (parar.d.ligada !== false || parar.d.projeto === true) religar.falsas++;
+  else religar.confirmadas++;
+}
+console.log(JSON.stringify({ religar }));
+if (!religar.conflitos || !religar.confirmadas) throw new Error("O teste não chegou a cruzar a parada com o religar.");
+process.exitCode = total.violacoes || religar.falsas ? 1 : 0;

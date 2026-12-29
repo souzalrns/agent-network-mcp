@@ -52,9 +52,13 @@ há execução com **os dois** ligados; sem registo, ou se a leitura falhar, est
 parada. Ao ligar pela primeira vez é preciso ligar o geral e cada projeto.
 
 - Quando a parada responde 200, nenhuma reserva, entrega ou revisão posterior é
-  aceite nesse âmbito (423; ou 409/`task: null` para um pedido que ia a meio).
+  aceite nesse âmbito até alguém voltar a ligar (423; ou 409/`task: null` para um pedido que ia a meio).
   Uma gravação que chegou antes dessa resposta fica válida e inteira.
 - Se responder 503, a parada não está confirmada: repetir o pedido.
+- Se responder 409, outro pedido mudou o mesmo interruptor (religou, ou parou de
+  novo) antes de esta parada acabar. Não está confirmada e a execução pode estar
+  ligada: repetir o pedido. Um pedido de ligar que chegue depois do 200 volta a
+  ligar; a parada não o impede.
 - **Parar não interrompe um processo de IA já em curso.** O subprocesso do Claude
   ou do Codex continua até acabar e gasta a quota correspondente; só o resultado
   é recusado. Para o interromper é preciso terminá-lo na máquina onde corre.

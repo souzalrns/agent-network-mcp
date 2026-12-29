@@ -93,6 +93,53 @@ test("corrida: uma entrega gravada durante a parada fica inteira e a seguinte é
   assert.equal((await pedir("fiscal", { type: "claim" })).status, 423);
 });
 
+// Parar e religar ao mesmo tempo: a parada só responde 200 se ainda for ela a valer.
+for (const project of ["teste", undefined]) {
+  const nome = project ? "do projeto" : "geral";
+  for (const [quando, metodo] of [["antes da barreira", "GET"], ["durante a barreira", "PATCH"]]) {
+    test(`corrida: religar ${quando} não deixa confirmar a parada ${nome}`, async () => {
+      criar();
+      let religar;
+      intercalar(metodo, "command_missions", async () => { religar = await mudar({ ligada: true, project }); });
+      const parar = await mudar({ ligada: false, project });
+      assert.deepEqual([religar.status, religar.ligada], [200, true]);
+      assert.equal(parar.status, 409);
+      assert.match(parar.error, /parada não está confirmada/);
+      assert.equal("ligada" in parar || "aviso" in parar, false, "o conflito não traz estado de parada");
+      assert.equal((await mudar({ ligada: false, project })).status, 200, "repetir o pedido confirma");
+      assert.equal((await pedir("executor", { type: "claim" })).status, 423);
+    });
+  }
+
+  test(`corrida: religar e parar outra vez não confirma a primeira parada ${nome} antes da barreira da segunda`, async () => {
+    criar();
+    let segunda;
+    intercalar("PATCH", "command_missions", async () => {
+      await mudar({ ligada: true, project });
+      segunda = await mudar({ ligada: false, project });
+    });
+    assert.equal((await mudar({ ligada: false, project })).status, 409);
+    assert.equal(segunda.status, 200);
+    assert.equal((await pedir("executor", { type: "claim" })).status, 423);
+  });
+
+  test(`falha a confirmar a parada ${nome} no fim responde 503`, async () => {
+    intercalar("GET", "command_missions", () => { estado.antes = async (m, t) => m === "GET" && t === "project_state" ? "falha" : undefined; });
+    assert.equal((await mudar({ ligada: false, project })).status, 503);
+  });
+}
+
+test("religar outro âmbito durante a parada não a impede nem a desfaz", async () => {
+  criar();
+  intercalar("GET", "command_missions", () => mudar({ ligada: true }));
+  const doProjeto = await mudar({ ligada: false, project: "teste" });
+  assert.deepEqual([doProjeto.status, doProjeto.geral, doProjeto.projeto, doProjeto.ligada], [200, true, false, false]);
+  intercalar("GET", "command_missions", () => mudar({ ligada: true, project: "teste" }));
+  const geral = await mudar({ ligada: false });
+  assert.deepEqual([geral.status, geral.ligada], [200, false]);
+  assert.equal((await pedir("executor", { type: "claim" })).status, 423);
+});
+
 test("a barreira cobre mais missões do que uma página e deixa as terminadas", async () => {
   const ativas = Array.from({ length: 230 }, () => criar());
   const fechada = criar({ status: "completed" });

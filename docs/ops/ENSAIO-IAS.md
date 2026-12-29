@@ -35,6 +35,8 @@ Repetir: `tests/e2e/ensaio-ias.local.mjs` (`ENSAIO_URL`, `ENSAIO_BIN`), com `mem
 
 **Parada e concorrência (29/12/2026):** `tests/commandParada.test.mjs` mete a parada entre cada par de passos do worker. `tests/e2e/parada-concorrencia.local.mjs` repete-o com pedidos simultâneos em Postgres e PostgREST reais: em 100 voltas, 813 pedidos com gravação, 987 sem gravação e 0 mudanças depois de a parada estar confirmada. Sem a barreira de `lib/commandPausa.js`, o mesmo teste encontra mudanças indevidas em 68 das 100 voltas.
 
+**Parar e religar ao mesmo tempo (29/12/2026):** o mesmo ficheiro cruza agora a parada com um pedido de ligar no mesmo âmbito, geral e por projeto. Em 100 voltas: 40 paradas confirmadas, 60 conflitos (409) e 0 confirmações falsas. Sem a verificação final de `lib/commandPausa.js`, 58 das 100 respondiam 200 com a execução ligada.
+
 **O que isto não prova:** a qualidade das respostas do Claude e do Codex reais, a sessão deles na máquina onde vão correr, nem uma cópia de segurança da base de produção.
 
 ## Como uma sessão nova retoma o trabalho

@@ -36,7 +36,7 @@ As pendências técnicas do motor continuam em `network-agents-setup/docs/initia
 - **Tipos:** `negocio`, `produto`, `infraestrutura`, `agente` e `por_classificar`. Uma área de agentes não é contada como negócio, e `apps-produto` é a área que coordena as aplicações, não uma aplicação. Um teste compara a classificação com `app/command/portfolio.mjs`.
 - **`estadoCatalogo` não é prova.** «aberto» só diz que a área existe. `estadoComprovado` fica «por confirmar» até haver uma fonte com evidência.
 - **Próxima ação:** primeiro o que não está bloqueado, depois a prioridade. Um `bloqueio_externo` conta como bloqueado, mesmo sem motivo escrito. Uma nota `info` nunca é ação. Sem nada a fazer, vem `null`.
-- **`vianna-gestao` está excluído** na consulta à base e outra vez na montagem.
+- **`vianna-gestao` está excluído**: as pendências logo na consulta à base; os projetos só na montagem, depois de lidos. Nenhum dos dois sai na resposta.
 - Títulos de pendências são privados: nunca os guardar em cache nem usar na demonstração.
 
 ## Correspondências entre áreas e projetos

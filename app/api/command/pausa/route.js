@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getClient } from "../../../../lib/memory.js";
-import { estadoExecucao, mudarExecucao } from "../../../../lib/commandPausa.js";
+import { ParadaUltrapassada, estadoExecucao, mudarExecucao } from "../../../../lib/commandPausa.js";
 import { isCommandProject } from "../../../../lib/commandProjects.js";
 import { sessaoValida } from "../../dashboard/_lib/session.js";
 
@@ -14,7 +14,10 @@ async function tratar(request, acao) {
     const db = getClient();
     if (!db) return json({ error: "A base de dados está indisponível." }, 503);
     return await acao(db);
-  } catch {
+  } catch (erro) {
+    if (erro instanceof ParadaUltrapassada) {
+      return json({ error: "Outro pedido mudou este interruptor durante a parada. A parada não está confirmada: repete o pedido." }, 409);
+    }
     return json({ error: "Não foi possível confirmar o estado da execução. Se estavas a parar, repete o pedido." }, 503);
   }
 }
@@ -45,9 +48,8 @@ export function POST(request) {
     const { ligada, project } = corpo.data;
     const recusa = project && await recusaProjeto(db, project);
     if (recusa) return recusa;
-    await mudarExecucao(db, ligada, project);
     return json({
-      ...await estadoExecucao(db, project),
+      ...await mudarExecucao(db, ligada, project),
       ...(ligada ? {} : { aviso: "Novas reservas e entregas ficam recusadas. Um processo de IA já em curso não é interrompido: termina, e o resultado é recusado." }),
     });
   });
