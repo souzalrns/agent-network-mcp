@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./command.module.css";
 import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { Today, Portfolio } from "./portfolio-view.js";
+import DecisionsToday from "./decisions-view.js";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
@@ -232,7 +233,7 @@ export default function Command() {
           <button disabled={saving}>Guardar rascunho</button>
         </form>
       </article>}
-      {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
+      {section === "Hoje" ? <><DecisionsToday preview={preview} onProject={openProject} /><Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} /></>
         : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
