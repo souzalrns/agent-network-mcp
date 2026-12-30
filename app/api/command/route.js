@@ -7,6 +7,7 @@ import { isCommandProject } from "../../../lib/commandProjects.js";
 import { commandWorkers, projectReady } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
+const LIMITE = 50;
 const projectId = z.string().trim().min(1).max(200);
 const missionAction = { project: projectId, missionId: z.string().uuid(), revision: z.number().int().nonnegative() };
 const command = z.discriminatedUnion("type", [
@@ -66,14 +67,16 @@ export async function GET(request) {
 
     const [missions, messages] = await Promise.all([
       db.from("command_missions").select(missionFields)
-        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(LIMITE + 1),
       db.from("command_messages").select("id, body, created_at")
-        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(LIMITE + 1),
     ]);
     if (missions.error || messages.error) return unavailable();
     return json({
-      missions: missions.data.map(missionView),
-      messages: messages.data,
+      missions: missions.data.slice(0, LIMITE).map(missionView),
+      messages: messages.data.slice(0, LIMITE),
+      // Há mais do que as mostradas: as contagens do painel só valem para estas.
+      partial: { missions: missions.data.length > LIMITE, messages: messages.data.length > LIMITE },
       executionAvailable: projectReady(commandWorkers(), project),
     });
   } catch {

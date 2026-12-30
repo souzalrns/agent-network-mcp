@@ -7,34 +7,41 @@ import DecisionsToday from "./decisions-view.js";
 import CoordinationView from "./coordination-view.js";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
-import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
+import Aviso from "./aviso.js";
+import ExecutionControl from "./execution-view.js";
+import { ProjectOverview } from "./inventory-view.js";
+import { MissionActions, MissionDetails, statusLabels } from "./mission-view.js";
+import { pedir } from "./pedido.mjs";
+import { previewCatalog, previewInventory, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
 const sections = ["Hoje","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
-const stages = ["Planeamento","Execução","Revisão independente","Correções","Validação final","Entrega"];
-const statusLabels = {
-  draft: "Rascunho", queued: "Na fila", running: "Em execução", review: "Em revisão",
-  correction: "Em correção", validated: "Validada", completed: "Entregue", blocked: "Bloqueada",
+
+const feito = {
+  draft: "Rascunho guardado.", message: "Mensagem publicada.", complete: "Entrega registada.", block: "Missão bloqueada.",
+  queue: "Missão autorizada e colocada na fila. Ainda não foi executada.",
 };
 
 export default function Command() {
   const [section,setSection]=useState("Hoje");
   const [tab,setTab]=useState("Visão geral");
   const [missionFilter, setMissionFilter] = useState(null);
+  const [focusMission, setFocusMission] = useState(null);
   const missionHeading = useRef(null);
 
   function openMissionFilter(id) {
     setMissionFilter(id);
     setSection("Projetos");
     setTab("Missões");
+    setFocusMission(null);
   }
 
   useEffect(() => {
-    if (section === "Projetos" && tab === "Missões" && missionFilter) {
+    if (section === "Projetos" && tab === "Missões" && (missionFilter || focusMission)) {
       missionHeading.current?.focus();
       missionHeading.current?.scrollIntoView({ block: "start" });
     }
-  }, [section, tab, missionFilter]);
+  }, [section, tab, missionFilter, focusMission]);
   const [preview, setPreview] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [loadingAccess, setLoadingAccess] = useState(true);
@@ -44,7 +51,10 @@ export default function Command() {
   const [revision, setRevision] = useState(0);
   const [draftOpen, setDraftOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [writeError, setWriteError] = useState("");
+  const [writeError, setWriteError] = useState(null);
+  const [saved, setSaved] = useState("");
+  const [inventory, setInventory] = useState(null);
+  const [inventoryRevision, setInventoryRevision] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,6 +68,7 @@ export default function Command() {
             setCatalog(previewCatalog);
             setProject(previewProject.id);
             setWorkspace(previewWorkspace);
+            setInventory(previewInventory);
           }
           return;
         }
@@ -77,18 +88,20 @@ export default function Command() {
     if (!project) return;
     if (preview) { setWorkspace(previewWorkspace); return; }
     const controller = new AbortController();
-    async function load() {
-      try {
-        const response = await fetch(`/api/command?project=${encodeURIComponent(project)}`, { signal: controller.signal });
-        const data = await response.json();
-        if (!controller.signal.aborted) setWorkspace(data);
-      } catch {
-        if (!controller.signal.aborted) setWorkspace({ error: "Não foi possível carregar o projeto." });
-      }
-    }
-    load();
+    pedir(`/api/command?project=${encodeURIComponent(project)}`, null, { signal: controller.signal }).then(r => {
+      if (!controller.signal.aborted) setWorkspace(r.ok ? r.dados : { falha: r });
+    });
     return () => controller.abort();
   }, [project, revision, preview]);
+
+  useEffect(() => {
+    if (loadingAccess || preview) return;
+    const controller = new AbortController();
+    pedir("/api/command/inventory", null, { signal: controller.signal }).then(r => {
+      if (!controller.signal.aborted) setInventory(r.ok ? { dados: r.dados } : { falha: r });
+    });
+    return () => controller.abort();
+  }, [loadingAccess, preview, inventoryRevision]);
 
   async function save(event, type) {
     event.preventDefault();
@@ -106,120 +119,90 @@ export default function Command() {
   async function write(input) {
     if (preview) return false;
     setSaving(true);
-    setWriteError("");
-    try {
-      const response = await fetch("/api/command", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ project, ...input }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setWriteError(result.error || "Não foi possível guardar.");
-        if (response.status === 409) setRevision(value => value + 1);
-        return false;
-      }
-      setRevision(value => value + 1);
-      return true;
-    } catch {
-      setWriteError("Não foi possível confirmar a gravação. Atualiza antes de tentar novamente.");
-    } finally {
-      setSaving(false);
-    }
+    setWriteError(null);
+    setSaved("");
+    const r = await pedir("/api/command", { project, ...input });
+    setSaving(false);
+    if (r.ok) setSaved(feito[input.type]);
+    else setWriteError(r);
+    // Num conflito, ou sem confirmação, relê para mostrar o estado real.
+    if (r.ok || r.status === 409 || r.status === 0) setRevision(value => value + 1);
+    return r.ok;
   }
 
   async function signOut() {
-    setWriteError("");
+    setWriteError(null);
     const response = await fetch("/api/dashboard/logout", { method: "POST", cache: "no-store" }).catch(() => null);
     if (response?.ok) window.location.reload();
-    else setWriteError("Não foi possível terminar a sessão. Tente novamente.");
+    else setWriteError({ erro: "Não foi possível terminar a sessão. Tente novamente." });
   }
 
   const isOverview = section === "Hoje" || section === "Portfólio" || section === "Negócios";
-  function openProject(id) {
+  const reloadWorkspace = () => setRevision(value => value + 1);
+  function openProject(id, missionId) {
     setMissionFilter(null);
-    setTab("Visão geral");
+    setFocusMission(missionId ?? null);
+    setTab(missionId ? "Missões" : "Visão geral");
     setSection("Projetos");
+    setWriteError(null);
+    setSaved("");
     if (id && id !== project) {
       setWorkspace(null);
       setProject(id);
-    }
+    } else reloadWorkspace();
   }
+  const reloadInventory = () => { if (!preview) { setInventory(null); setInventoryRevision(value => value + 1); } };
   const selected = catalog.projects?.find(item => String(item.id) === project);
   const missions = workspace?.missions;
   const messages = workspace?.messages;
   const selectedFilter = section === "Projetos" && tab === "Missões" ? missionFilters.find(item => item.id === missionFilter) : null;
+  const history = section === "Auditoria" || (section === "Projetos" && tab === "Histórico");
   const visibleMissions = section === "Autorizações" ? filterMissions(missions, "draft")
-    : section === "Auditoria" ? missions?.filter(({ mission }) => mission.history?.length)
+    : history ? missions?.filter(({ mission }) => mission.history?.length)
+    : section === "Projetos" && tab === "Resultados" ? missions?.filter(({ mission }) => mission.artifact)
     : filterMissions(missions, selectedFilter?.id);
   const missionList = <article>
     <div className={styles.missionListHeader}>
-      <h2 ref={missionHeading} tabIndex={-1}>{selectedFilter?.label ?? (section === "Autorizações" ? "Missões por autorizar" : section === "Auditoria" ? "Histórico de missões" : "Missões recentes")}{visibleMissions && ` (${visibleMissions.length})`}</h2>
+      <h2 ref={missionHeading} tabIndex={-1}>{selectedFilter?.label ?? (section === "Autorizações" ? "Missões por autorizar" : history ? "Histórico de missões" : tab === "Resultados" && section === "Projetos" ? "Resultados entregues pelas IAs" : "Missões recentes")}{visibleMissions && ` (${visibleMissions.length})`}</h2>
       {selectedFilter && <button onClick={() => { setMissionFilter(null); setTab("Visão geral"); }}>← Voltar à visão geral</button>}
     </div>
     {section === "Projetos" && tab === "Missões" && <nav className={styles.missionFilters} aria-label="Filtrar missões">
       <button aria-pressed={!selectedFilter} onClick={() => setMissionFilter(null)}>Todas</button>
       {missionFilters.map(filter => <button key={filter.id} aria-pressed={selectedFilter?.id === filter.id} onClick={() => setMissionFilter(filter.id)}>{filter.label}</button>)}
     </nav>}
+    {workspace?.partial?.missions && <p><strong>Lista parcial:</strong> só as 50 missões mais recentes deste projeto.</p>}
     {missions && <button disabled={saving} onClick={() => setRevision(value => value + 1)}>Atualizar</button>}
     {visibleMissions?.length ? <ul className={styles.messages}>{visibleMissions.map(({ id, mission, revision }) => (
-      <li key={`${selectedFilter?.id ?? "all"}-${id}`}><details open={selectedFilter && visibleMissions.length === 1 ? true : undefined}>
+      <li key={`${selectedFilter?.id ?? "all"}-${id}`}><details open={focusMission === id || (selectedFilter && visibleMissions.length === 1) ? true : undefined}>
         <summary>{mission.objective} · {statusLabels[mission.status] ?? mission.status}</summary>
-        <ul>{mission.criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
-        {mission.executor && <p>Executor · {mission.executor}</p>}
-        {mission.artifact && <p>{mission.artifact}</p>}
-        {mission.review && <>
-          <p>Fiscalizador · {mission.review.provider}</p>
-          <p>Conformidade {mission.review.conformity ? "SIM" : "NÃO"} · Qualidade {mission.review.quality ? "SIM" : "NÃO"}</p>
-          <ul>{mission.review.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
-        </>}
-        {mission.proof && <p>Prova de entrega · {mission.proof}</p>}
-        {mission.reason && <p>{mission.reason}</p>}
-        {mission.status === "draft" && <button disabled={preview || saving || !workspace.executionAvailable}
-          onClick={() => write({ type: "queue", missionId: id, revision })}>Autorizar execução</button>}
-        {!preview && mission.status === "draft" && !workspace.executionAvailable && <p>São necessários dois fornecedores autorizados para este projeto.</p>}
-        {!preview && section !== "Auditoria" && mission.status === "validated" && <form className={styles.form} onSubmit={event => {
-          event.preventDefault();
-          write({ type: "complete", missionId: id, revision, proof: new FormData(event.currentTarget).get("proof") });
-        }}>
-          <label>Prova de entrega<textarea name="proof" required maxLength={4000} /></label>
-          <button disabled={saving}>Registar entrega</button>
-        </form>}
-        {!preview && section === "Missões" && !["blocked", "completed"].includes(mission.status) && <details>
-          <summary>Bloquear missão</summary>
-          <form className={styles.form} onSubmit={event => {
-            event.preventDefault();
-            write({ type: "block", missionId: id, revision, reason: new FormData(event.currentTarget).get("reason") });
-          }}>
-            <label>Motivo<textarea name="reason" required maxLength={1000} /></label>
-            <button disabled={saving}>Confirmar bloqueio</button>
-          </form>
-        </details>}
-        {mission.history?.length > 0 && <details open={section === "Auditoria"}><summary>Histórico</summary><ul>
-          {mission.history.map((item, index) => <li key={index}>
-            <time dateTime={item.at}>{new Date(item.at).toLocaleString("pt-PT")}</time> · {item.actor} · {statusLabels[item.status]}
-          </li>)}
-        </ul></details>}
+        <MissionDetails mission={mission} openHistory={history} />
+        {!preview && !history && <MissionActions key={revision} id={id} revision={revision} mission={mission} available={workspace.executionAvailable} busy={saving} onWrite={write} />}
       </details></li>
     ))}</ul> : <p>{missions ? "Sem registos nesta vista." : "Sem missões carregadas."}</p>}
   </article>;
+
+  // A chave reinicia o componente: o estado de um projeto nunca aparece noutro.
+  const executionControl = <ExecutionControl key={project} preview={preview} project={project} projectName={selected?.name} available={workspace?.executionAvailable} onChange={reloadWorkspace} />;
 
   if (loadingAccess) return <div className={styles.loginPage}><main className={styles.loginCard}><h1>LRNS Command</h1><p role="status">A verificar o acesso…</p></main></div>;
   if (showLogin) return <CommandLogin onDemo={() => setShowLogin(false)} onAuthenticated={() => window.location.reload()} />;
   return <div className={styles.shell}>
     <aside className={styles.sidebar}><div className={styles.brand}><span>◉</span><div>LRNS Command<small>Sala de Direção</small></div></div>
-      <nav aria-label="Menu principal">{sections.map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>{setMissionFilter(null);setSection(s);}}>{s}</button>)}</nav>
+      <nav aria-label="Menu principal">{sections.map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>{setMissionFilter(null);setFocusMission(null);setSaved("");setWriteError(null);setSection(s);}}>{s}</button>)}</nav>
       <footer>Sala de Direção</footer>
     </aside>
     <main className={styles.main}>
       <div className={styles.top}><span>LRNS Command / {section}</span>{preview ? <button className={styles.accessButton} onClick={() => setShowLogin(true)}>Entrar</button> : <span className={styles.topActions}><a href="/dashboard">Painel</a><button className={styles.accessButton} onClick={signOut}>Sair</button></span>}</div>
-      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div>{!isOverview && <button disabled={preview || !missions || saving} onClick={() => { setWriteError(""); setDraftOpen(value => !value); }}>+ Nova missão</button>}</header>
+      <header className={styles.heading}><div><p>Área de trabalho</p><h1>{section}</h1><p>Gestão centralizada dos negócios e das equipas de IA</p></div>{!isOverview && <button disabled={preview || !missions || saving} onClick={() => { setWriteError(null); setDraftOpen(value => !value); }}>+ Nova missão</button>}</header>
       {preview && <div role="status" className={styles.notice}>Consulta sem login · plano e referências públicas. As missões de demonstração são fictícias; operações reais permanecem protegidas.</div>}
-      {(catalog.error || workspace?.error || writeError) && <div role="alert" className={styles.notice}>{writeError || workspace?.error || catalog.error}</div>}
+      <Aviso falha={writeError ?? (isOverview ? null : workspace?.falha) ?? (catalog.error ? { erro: catalog.error } : null)} />
+      {saved && !isOverview && <p role="status" className={styles.sucesso}>{saved}</p>}
       {!isOverview && catalog.projects?.length > 0 && <label className={styles.field}>Projeto
         <select value={project} disabled={saving} onChange={event => {
           setWorkspace(null);
-          setWriteError("");
+          setWriteError(null);
+          setSaved("");
+          setFocusMission(null);
           setProject(event.target.value);
         }}>
           <option value="">Seleciona um projeto</option>
@@ -234,30 +217,30 @@ export default function Command() {
           <button disabled={saving}>Guardar rascunho</button>
         </form>
       </article>}
-      {section === "Hoje" ? <><DecisionsToday preview={preview} onProject={openProject} /><Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} /></>
-        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
+      {section === "Hoje" ? <div className={styles.today}><DecisionsToday preview={preview} onProject={openProject} onChange={reloadWorkspace} /><ExecutionControl preview={preview} onChange={reloadWorkspace} /><Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} /></div>
+        : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} inventory={inventory} onReload={reloadInventory} businessOnly={section === "Negócios"} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
-        <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
+        <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setFocusMission(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
           {project && !preview && <article className={styles.acessosCard}><h2>Acessos</h2>
             {catalog.links?.[project] ? <Acessos links={catalog.links[project]} /> : <p>Sem endereço registado para este projeto.</p>}
           </article>}
           <div className={styles.metrics}>
-            <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
+            <article><h2>Registo no catálogo</h2><p>{selected?.status || "—"}</p></article>
             {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>
               <span className={styles.metricLabel}>{label}<span aria-hidden="true"> →</span></span>
               <strong>{missions ? filterMissions(missions, id).length : "—"}</strong>
-              {missions && <small>Nas últimas {Math.min(missions.length, 50)} missões</small>}
+              {missions && <small>{workspace.partial?.missions ? "Nas 50 missões mais recentes" : "Em todas as missões"}</small>}
             </button>)}
           </div>
-          <div className={styles.columns}>
-            <div><article><h2>Resumo executivo</h2><p>{selected ? selected.name || selected.id : "Seleciona um projeto."}</p><dl>{["Responsável","Prazo","Prioridade","Orçamento autorizado","Autonomia"].map(t=><div key={t}><dt>{t}</dt><dd>—</dd></div>)}</dl></article><article><h2>Entregas recentes</h2><p>{missions ? `${filterMissions(missions, "completed").length} entregues` : "Sem entregas carregadas."}</p><button disabled={!missions} onClick={() => openMissionFilter("completed")}>Consultar entregas</button></article></div>
-            <div><article><h2>Pipeline de execução</h2><ol className={styles.pipeline}>{stages.map((s,i)=><li key={s}><span>{i+1}</span>{s}</li>)}</ol></article><article><h2>Execução pelas IAs</h2><p>Executor e fiscalizador serão apresentados a partir do estado real da missão.</p><dl><div><dt>Executor</dt><dd>—</dd></div><div><dt>Fiscalizador</dt><dd>—</dd></div></dl></article><article><h2>Evolução do projeto</h2><p>Sem histórico de progresso disponível.</p></article></div>
-            <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>{missions ? `${filterMissions(missions, "draft").length} por autorizar` : "Sem dados de autorizações disponíveis."}</p><button disabled={!missions} onClick={() => openMissionFilter("draft")}>Consultar autorizações</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
-          </div>
-        </>:tab==="Missões"?missionList:<article><h2>{tab}</h2><p>Sem dados disponíveis nesta área.</p></article>}
-      </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<><CoordinationView preview={preview}/><article>
+          <ProjectOverview project={selected} inventory={inventory} onReload={reloadInventory} missions={missions} missionsPartial={workspace?.partial?.missions} onFilter={openMissionFilter} />
+        </>:["Missões","Resultados","Histórico"].includes(tab)?missionList
+        :tab==="Execução (IA)"&&(project||preview)?executionControl
+        :<article><h2>{tab}</h2><p>{tab==="Execução (IA)"?"Seleciona um projeto.":"Área ainda não implementada. Não há dados para mostrar."}</p></article>}
+      </>:section==="Missões"?<div className={styles.today}>{executionControl}{missionList}</div>
+      :["Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<><CoordinationView preview={preview}/><article>
         <h2>Comunicação do projeto</h2>
+        {workspace?.partial?.messages && <p>Só as 50 mensagens mais recentes.</p>}
         {messages ? <>
           {!preview && <form className={styles.form} onSubmit={event => save(event, "message")}>
             <label>Mensagem<textarea name="body" required maxLength={4000} /></label>

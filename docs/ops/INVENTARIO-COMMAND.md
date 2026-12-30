@@ -52,4 +52,4 @@ Conferidas em 29/12/2026 com os valores reais de `projects` e `pendencias_negoci
 
 **Sem prova, ficam em `semProjeto`:** `infraestrutura`, `ferramentas-scripts`, `ideias-produtos-pcu`, `novos-negocios` e `assessoria-juridica-brasil`. As três primeiras estavam atribuídas por suposição. Nada se perde: a interface deve mostrá-las à parte, pela área.
 
-A interface fica para o GPT.
+A interface está descrita em [PAINEL-COMMAND.md](PAINEL-COMMAND.md).

@@ -23,7 +23,7 @@ test('a página inicial exibe o plano, mantém acesso às missões e protege o c
   assert.match(page,/<Today preview=\{preview\} onPortfolio=/);
   assert.match(view,/const realCatalog = preview \? \[\] : projects/);
   assert.match(view,/projetos privados/);
-  assert.match(page,/function openProject\(id\)/);
+  assert.match(page,/function openProject\(id, missionId\)/);
 });
 
 test('login do PWA usa a sessão autenticada existente e demonstração é opcional', () => {
