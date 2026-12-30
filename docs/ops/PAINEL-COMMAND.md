@@ -1,6 +1,6 @@
 # Painel do Command: integração
 
-Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (decisões em Hoje) e #53 (comunicação). O #38 não foi integrado; o #49 continua à parte. Não muda o motor, não precisa de migração e não traz dependências novas.
+Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (decisões em Hoje) e #53 (comunicação). O #38 não foi integrado; o #49 já está em `main` e foi junto neste ramo. Não muda o motor, não precisa de migração e não traz dependências novas.
 
 **Estado:** pronto para revisão. Não está em produção e nenhuma IA real correu.
 

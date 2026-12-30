@@ -37,3 +37,21 @@ test('login do PWA usa a sessão autenticada existente e demonstração é opcio
   assert.match(login,/Consultar demonstração sem login/);
   assert.doesNotMatch(login,/localStorage|sessionStorage/);
 });
+
+test('todos os itens do portfólio podem ser abertos em Projetos', async () => {
+  const { groupProjects } = await import('../app/command/portfolio.mjs');
+  const { PROJETOS_SEM_AGENTE } = await import('../lib/commandProjects.js');
+  const items = portfolioGroups.flatMap(x=>x.items);
+  assert.ok(items.every(x=>x.operationalId));
+  const projects = [...items.map(x=>({id:x.operationalId,name:x.title})),{id:'mesaflow',name:'MesaFlow'}];
+  const grupos = groupProjects(projects);
+  assert.deepEqual(grupos.flatMap(g=>g.projects.map(p=>p.id)).sort(), projects.map(p=>p.id).sort());
+  assert.equal(grupos.at(-1).projects[0].id,'mesaflow');
+  assert.ok(PROJETOS_SEM_AGENTE.every(id=>items.some(x=>x.operationalId===id)));
+});
+test('o painel antigo não conta estes projetos como agentes', () => {
+  for (const f of ['route.js','grafo/route.js','agentes/route.js','cockpit/route.js']) {
+    const src=readFileSync(new URL('../app/api/dashboard/'+f,import.meta.url),'utf8');
+    assert.match(src,/from\("projects"\)[^;,]*(,[^;]*?)?\.not\("id", "in", filtroSemAgente\)/);
+  }
+});

@@ -5,6 +5,7 @@ import { missionFilters, filterMissions } from "./mission-filters.mjs";
 import { Today, Portfolio } from "./portfolio-view.js";
 import DecisionsToday from "./decisions-view.js";
 import CoordinationView from "./coordination-view.js";
+import { groupProjects } from "./portfolio.mjs";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import Aviso from "./aviso.js";
@@ -146,6 +147,7 @@ export default function Command() {
     setSection("Projetos");
     setWriteError(null);
     setSaved("");
+    window.scrollTo(0, 0);
     if (id && id !== project) {
       setWorkspace(null);
       setProject(id);
@@ -206,7 +208,9 @@ export default function Command() {
           setProject(event.target.value);
         }}>
           <option value="">Seleciona um projeto</option>
-          {catalog.projects.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
+          {groupProjects(catalog.projects).map(group => <optgroup key={group.title} label={group.title}>
+            {group.projects.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
+          </optgroup>)}
         </select>
       </label>}
       {!isOverview && project && !workspace && <p role="status">A carregar o projeto…</p>}
