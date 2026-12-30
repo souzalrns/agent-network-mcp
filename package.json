@@ -10,13 +10,18 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.26.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@supabase/supabase-js": "^2.45.0",
     "force-graph": "^1.51.4",
-    "mcp-handler": "^1.0.0",
-    "next": "^16.3.8",
+    "mcp-handler": "1.1.0",
+    "next": "16.5.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "zod": "^3.23.8"
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "mcp-handler": {
+      "@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk"
+    }
   }
 }

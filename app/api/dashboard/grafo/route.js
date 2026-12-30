@@ -1,3 +1,4 @@
+import { filtroSemAgente } from "../../../../lib/commandProjects.js";
 import { createClient } from "@supabase/supabase-js";
 import { sessaoValida } from "../_lib/session.js";
 
@@ -11,7 +12,7 @@ function getClient() {
 export async function GET(request) {
   let authorized = false;
   try {
-    authorized = sessaoValida(request.headers.get("cookie"));
+    authorized = await sessaoValida(request.headers.get("cookie"));
   } catch (e) {
     return Response.json(
       { error: "Servico indisponivel: autenticacao nao configurada" },
@@ -26,7 +27,7 @@ export async function GET(request) {
 
   const [{ data: projetos }, { data: capacidades }, { data: chunks }, { data: logRecente }] =
     await Promise.all([
-      supabase.from("projects").select("id, name"),
+      supabase.from("projects").select("id, name").not("id", "in", filtroSemAgente),
       supabase.from("capabilities").select("id, agent_id, nome, status"),
       supabase.from("knowledge_chunks").select("agent_id, source"),
       supabase

@@ -4,8 +4,8 @@ import {isCommandProject} from "../../../../lib/commandProjects.js";
 import {commandWorkers,eligibleWorkers} from "../../../../lib/commandWorkers.js";
 import {humanSchema} from "../../../../lib/commandWorkspace.mjs";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
-function dbFor(request) {
-  try { if(!sessaoValida(request.headers.get("cookie"))) return json({error:"Inicia sessão no painel."},401); }
+async function dbFor(request) {
+  try { if(!await sessaoValida(request.headers.get("cookie"))) return json({error:"Inicia sessão no painel."},401); }
   catch{return json({error:"Autenticação indisponível."},503);}
   return getClient()??json({error:"Base de dados indisponível."},503);
 }
@@ -15,7 +15,7 @@ async function projects(db) {
   return data.filter(p=>isCommandProject(p.id));
 }
 export async function GET(request){
-  const db=dbFor(request); if(db instanceof Response)return db;
+  const db=await dbFor(request); if(db instanceof Response)return db;
   try {
     const list=await projects(db); const ids=list.map(p=>p.id);
     if(!ids.length)return json({projects:list,proposals:[],discussion:[],missions:[]});
@@ -32,7 +32,7 @@ export async function GET(request){
   }catch{return json({error:"Workspace indisponível."},503);}
 }
 export async function POST(request){
-  const db=dbFor(request); if(db instanceof Response)return db;
+  const db=await dbFor(request); if(db instanceof Response)return db;
   const origin=request.headers.get("origin"), site=request.headers.get("sec-fetch-site");
   const protocol=request.headers.get("x-forwarded-proto")??new URL(request.url).protocol.slice(0,-1);
   const host=request.headers.get("host");

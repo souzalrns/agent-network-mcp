@@ -8,11 +8,11 @@ try:
   page=b.new_page(viewport={"width":1440,"height":900})
   fixture={"projects":[{"id":"viannalegal","name":"ViannaLegal"}],"proposals":[],"discussion":[],"missions":[],"truncated":{},"ready":{"viannalegal":False}}
   page.route("**/api/command/workspace",lambda route:route.fulfill(json=fixture))
-  page.goto("http://127.0.0.1:3121/command",timeout=12000)
+  page.goto("http://127.0.0.1:3121/command/workspace",timeout=12000)
   page.get_by_role("heading",name="Luiz · Direção").wait_for(timeout=10000)
   for s in ["Oportunidades","Projetos","Marketing","Decisões","Resultados","Direção"]:
    page.get_by_role("navigation",name="Menu principal").get_by_role("button",name=s).click()
-   page.get_by_role("heading",name=s,exact=True).wait_for()
+   page.get_by_role("heading",name=s,exact=True,level=1).wait_for()
    print("OK",s)
   page.set_viewport_size({"width":390,"height":844})
   page.get_by_role("heading",name="Luiz · Direção").wait_for()

@@ -63,3 +63,7 @@ node scripts/document-agents.js
 | 05/10/2026 | H-005/H-006 (PENDENCIAS do `network-agents-setup`): as Actions agendadas estão activas, e a linha "desligado" foi corrigida; o README perdeu os links mortos e a nota de TODO; `LICENSE` MIT; `diagnostico-vm.txt` → `docs/ops/diagnostico-vm-2026.txt` (hoje fora da árvore; ver o §13 do histórico do NAS); actions pinadas por SHA em versões Node 24 (H-003) |
 | 25/10/2026 | H-01: `dispatch_code_task` falha fechada (S20, `lib/codeTasks.js`); README com 34 agentes e sem prometer execução remota; números verificados por teste; planos antigos → `docs/archive/` |
 | 25/10/2026 | H-01, opção B (fonte única do passado): os 5 documentos de `docs/archive/` saem da árvore; ficha e link permanente no §13 do `PENDENCIAS-HISTORICO.md` do NAS; `tests/docsNumbers.test.mjs` impede que `docs/archive/` volte |
+
+## LRNS Command: direção 28/12/2026
+
+[Plano operacional e critérios de entrega](LRNS-COMMAND-OPERATING-PLAN.md) — decisões do Luiz, ordenação de trabalho, arquitetura independente e auditoria #42. Não substitui a fonte canónica de pendências. Não integrar o rascunho #38 integralmente; preservar #39–#41 e recuperar as partes verificadas em PRs pequenos.

@@ -14,7 +14,7 @@ Aumentar rendimento familiar e alcançar €1.800 líquidos mensais para permiti
 Visual: branco/cinza claro, azul-marinho, sidebar curta, layout responsivo; sem avatares animados. Nenhuma informação de clientes em Git. Nunca inventar estados, números ou provas.
 
 ## Implementação neste PR
-- /command: 6 vistas ligadas a dados, polling só quando visível, mensagens e decisões reais, estados de vazio; conserva as missões e mensagens anteriores.
+- /command/workspace (rascunho; não substitui /command e não está no menu): 6 vistas ligadas a dados, polling só quando visível, mensagens e decisões reais, estados de vazio; conserva as missões e mensagens anteriores.
 - memory/command-workspace.sql: migração aditiva com RLS, acesso apenas service_role, propostas, discussão e RPCs atómicos. Aplicar após memory/command.sql. Sem bootstrap de dados fictícios.
 - /api/command/workspace: sessão do painel, mesma origem para mutações. GET global; POST direction/decide. Se migração indisponível, preserva leitura das missões anteriores.
 - /api/command/workspace/worker: credenciais do registo COMMAND_WORKERS, âmbito do projeto (exclui vianna-gestao), identidade gravada pelo servidor. GET contexto; POST message ou proposal. Não aceita aprovar nem gastar. Proposta de conteúdo requer tema aprovado. As decisões são registradas de forma atómica; aprovação de oportunidade/tema/conteúdo cria missão com orçamento zero. Sem workers autorizados, fica rascunho. Aprovar custo apenas regista autorização, não paga. Aprovar registo financeiro confirma evidência apresentada (não comprova automaticamente a origem, que deve ser verificada).
