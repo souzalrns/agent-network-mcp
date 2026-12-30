@@ -22,16 +22,28 @@ export const portfolioGroups = [
     { id: 'canidelo', title: 'Canidelo / Vista Mar', kind: 'Canal imobiliário', source: github + 'vistamar-gaia', next: 'Confirmar a situação atual e consolidar os canais duplicados, se aplicável.', plan: 'Avaliar', operationalId: 'canidelo' },
   ] },
   { id: 'products', title: 'Aplicações independentes', items: [
-    { id: 'estoque', title: 'Estoque de Casa', kind: 'Aplicação de consumo', source: github + 'estoque-de-casa', next: 'Rever prontidão e evidências dos testes antes de definir a distribuição.', plan: 'Avaliar' },
+    { id: 'estoque', title: 'Estoque de Casa', kind: 'Aplicação de consumo', source: github + 'estoque-de-casa', next: 'Rever prontidão e evidências dos testes antes de definir a distribuição.', plan: 'Avaliar', operationalId: 'estoque' },
   ] },
   { id: 'core', title: 'Infraestrutura e ferramentas', items: [
-    { id: 'command', title: 'LRNS Command', kind: 'Central de direção', source: command, next: 'Executar o plano operacional e validar acesso, projetos e comunicação.', plan: 'Prioridade técnica' },
-    { id: 'network', title: 'Rede de agentes', kind: 'Motor e governança', source: github + 'network-agents-setup', next: 'Consultar pendências canónicas e disponibilizar capacidades necessárias, sem travar produtos independentes.', plan: 'Prioridade técnica' },
-    { id: 'pcu', title: 'PCU — núcleo genérico', kind: 'Referência de arquitetura', source: github + 'pcu-nucleo-generico', next: 'Verificar relação com o motor atual antes de qualquer novo desenvolvimento.', plan: 'Avaliar' },
+    { id: 'command', title: 'LRNS Command', kind: 'Central de direção', source: command, next: 'Executar o plano operacional e validar acesso, projetos e comunicação.', plan: 'Prioridade técnica', operationalId: 'command' },
+    { id: 'network', title: 'Rede de agentes', kind: 'Motor e governança', source: github + 'network-agents-setup', next: 'Consultar pendências canónicas e disponibilizar capacidades necessárias, sem travar produtos independentes.', plan: 'Prioridade técnica', operationalId: 'network' },
+    { id: 'pcu', title: 'PCU — núcleo genérico', kind: 'Referência de arquitetura', source: github + 'pcu-nucleo-generico', next: 'Verificar relação com o motor atual antes de qualquer novo desenvolvimento.', plan: 'Avaliar', operationalId: 'pcu' },
   ] },
 ];
 
 export function matchPortfolioProject(item, projects = []) {
   // Correspondência explícita; nunca deduzir que área de agentes = negócio.
   return item.operationalId ? projects.find(project => String(project.id) === item.operationalId) : undefined;
+}
+
+// Lista de «Projetos»: primeiro os do portfólio, pelos mesmos grupos; depois o resto do catálogo.
+export function groupProjects(projects = []) {
+  const usados = new Set();
+  const grupos = portfolioGroups.map(group => ({
+    title: group.title,
+    projects: group.items.map(item => matchPortfolioProject(item, projects)).filter(Boolean),
+  }));
+  for (const grupo of grupos) for (const project of grupo.projects) usados.add(project.id);
+  grupos.push({ title: 'Outros negócios e áreas', projects: projects.filter(project => !usados.has(project.id)) });
+  return grupos.filter(grupo => grupo.projects.length);
 }
