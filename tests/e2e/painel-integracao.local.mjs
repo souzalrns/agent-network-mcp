@@ -141,6 +141,63 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await ver("Parada confirmada no geral");
   ck("interruptor geral desligado na base", sql("select value->>'ligada' from project_state where key='command_execucao'"), "false");
 
+  // Decisões antigas, já fora das 50 missões mais recentes: «Abrir missão no projeto» abre a certa
+  const antiga = (objetivo, dias, extra) => sql(`insert into command_missions (project_id, mission, created_at) values ('teste-a', '${JSON.stringify({ status: "draft", objective: objetivo, criteria: ["Critério antigo"], additionalBudget: 0, ...extra })}'::jsonb, now() - interval '${dias} days') returning id`);
+  const rascunhoAntigo = antiga("Rascunho fictício antigo", 30);
+  const validadaAntiga = antiga("Entrega fictícia antiga", 29, { status: "validated", executor: "executor-ficticio", artifact: "Texto antigo entregue", review: { provider: "fiscal-ficticio", conformity: true, quality: true, evidence: ["Prova antiga"] } });
+  sql(`insert into command_missions (project_id, mission) select 'teste-a', jsonb_build_object('status','completed','objective','Missão recente '||i,'criteria',jsonb_build_array('C'),'additionalBudget',0) from generate_series(1,50) i`);
+  const escolhida = p.getByRole("region", { name: "Missão escolhida" });
+  const abrirDeHoje = async titulo => {
+    await menu("Hoje");
+    await botao("Atualizar decisões").click();
+    const d = p.locator("details", { has: p.locator("summary", { hasText: titulo }) }).first();
+    await d.locator("summary").first().click();
+    await d.getByRole("button", { name: "Abrir missão no projeto" }).click();
+  };
+  for (const [titulo, detalhe, acao, foto_] of [["Entrega fictícia antiga", "Texto antigo entregue", "Aprovar e registar entrega", "11-entrega-antiga"], ["Rascunho fictício antigo", "Critério antigo", "Autorizar e colocar na fila", "12-rascunho-antigo"]]) {
+    await abrirDeHoje(titulo);
+    await escolhida.getByText(detalhe).waitFor({ timeout: 6000 }).catch(() => {});
+    ck(`${titulo}: detalhe aberto e certo`, await escolhida.getByText(detalhe).isVisible());
+    ck(`${titulo}: ação disponível`, await escolhida.getByRole("button", { name: acao }).isVisible());
+    ck(`${titulo}: aparece uma só vez`, await p.locator("summary", { hasText: titulo }).count(), 1);
+    ck(`${titulo}: lista continua marcada como parcial`, await p.getByText("Lista parcial:").count(), 1);
+    await foto(foto_);
+  }
+  await escolhida.getByRole("button", { name: "Autorizar e colocar na fila" }).click();
+  await ver("Missão autorizada e colocada na fila.");
+  await escolhida.locator("summary", { hasText: "Na fila" }).waitFor({ timeout: 6000 }).catch(() => {});
+  ck("depois de autorizar, a escolhida mostra o estado novo", await escolhida.locator("summary", { hasText: "Na fila" }).count(), 1);
+  ck("antiga autorizada na base", estado(rascunhoAntigo), "queued");
+  // O estado muda depois de Hoje carregar: o projeto mostra a realidade
+  await menu("Hoje");
+  await botao("Atualizar decisões").click();
+  const d = p.locator("details", { has: p.locator("summary", { hasText: "Entrega fictícia antiga" }) }).first();
+  await d.locator("summary").first().click();
+  sql(`update command_missions set revision = revision + 1, mission = mission || '{"status":"blocked","reason":"Mudou entretanto"}' where id='${validadaAntiga}'`);
+  await d.getByRole("button", { name: "Abrir missão no projeto" }).click();
+  await escolhida.getByText("Mudou entretanto").waitFor({ timeout: 6000 }).catch(() => {});
+  ck("estado alterado entretanto: mostra o real, sem ações antigas", [await escolhida.locator("summary", { hasText: "Bloqueada" }).count(), await escolhida.getByRole("button", { name: "Aprovar e registar entrega" }).count()], [1, 0]);
+  const apagada = antiga("Rascunho fictício apagado", 28);
+  await menu("Hoje");
+  await botao("Atualizar decisões").click();
+  const a = p.locator("details", { has: p.locator("summary", { hasText: "Rascunho fictício apagado" }) }).first();
+  await a.locator("summary").first().click();
+  sql(`delete from command_missions where id='${apagada}'`);
+  await a.getByRole("button", { name: "Abrir missão no projeto" }).click();
+  await ver("Missão inexistente neste projeto.", "missão apagada: diz que não existe");
+  const pedirMissao = async (projeto, id) => (await p.request.get(`${B}/api/command?project=${projeto}&mission=${id}`)).status();
+  ck("missão: outro projeto 404, inexistente 404, inválida 400, excluído 403", [await pedirMissao("teste-b", validadaAntiga), await pedirMissao("teste-a", apagada), await pedirMissao("teste-a", "x"), await pedirMissao("vianna-gestao", validadaAntiga)], [404, 404, 400, 403]);
+  ck("a execução continuou parada", sql("select count(*) from project_state where key='command_execucao' and value->>'ligada'='true'"), "0");
+
+  // Interruptor ilegível: nunca se afirma que está parada
+  await menu("Hoje");
+  sql("alter table project_state rename to project_state_fora");
+  await botao("Atualizar estado").click();
+  await ver("Estado por confirmar", "interruptor ilegível: por confirmar");
+  ck("não afirma parada sem a ter lido", await p.getByText("Parada em todos os projetos").count(), 0);
+  sql("alter table project_state_fora rename to project_state");
+  await menu("Missões");
+
   // Projeto sem nada
   await p.locator("select").selectOption("teste-b");
   await ver("Sem registos nesta vista.", "projeto vazio");

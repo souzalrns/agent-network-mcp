@@ -14,10 +14,10 @@ Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (de
 | Missões | `/api/command`, `/api/command/pausa` | Interruptor geral e do projeto. Ligar pede confirmação; parar não |
 | Comunicação | `/api/command/coordination` | Horários como configuração registada; últimos registos da fila #52, com link |
 
-- **Nunca há sucesso falso.** 401, 403, 409, 503 ou falta de resposta aparecem como falha, e o ecrã volta a ler o estado real. O estado dos interruptores vem sempre de uma leitura, nunca do botão.
+- **Nunca há sucesso falso.** 401, 403, 409, 503 ou falta de resposta aparecem como falha, e o ecrã volta a ler o estado real. O estado dos interruptores vem sempre de uma leitura, nunca do botão. Se o interruptor não se conseguir ler, o ecrã diz «Estado por confirmar»; para os workers, conta como parado.
 - **Rejeitar é definitivo:** usa a transição `block`, que já existia. Para retomar, cria-se outra missão.
 - **Fiscalizar não está no painel.** É sempre feito por um fornecedor diferente do executor, e o servidor recusa a autorrevisão.
-- **Limites à vista:** 50 missões e 50 mensagens por projeto, 100 decisões, 5 páginas da fila. Quando há mais, o ecrã diz «lista parcial».
+- **Limites à vista:** 50 missões e 50 mensagens por projeto, 100 decisões, 5 páginas da fila. Quando há mais, o ecrã diz «lista parcial». «Abrir missão no projeto» funciona também para as que já não cabem nas 50: a missão é lida por ID (`/api/command?project=&mission=`) e aparece à parte, em «Missão escolhida», com o estado do momento.
 - **Comunicação:** se o GitHub falhar, diz indisponível e não mostra registos. `COMMAND_GITHUB_TOKEN` (só leitura) é opcional; sem ele usa-se a API pública, com limite baixo por hora. Linhas sobre a Vianna Gestão e segredos colados por engano são omitidos.
 
 ## Antes de ligar em produção

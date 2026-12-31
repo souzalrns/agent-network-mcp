@@ -28,6 +28,7 @@ export default function Command() {
   const [tab,setTab]=useState("Visão geral");
   const [missionFilter, setMissionFilter] = useState(null);
   const [focusMission, setFocusMission] = useState(null);
+  const [oldMission, setOldMission] = useState(null);
   const missionHeading = useRef(null);
 
   function openMissionFilter(id) {
@@ -95,6 +96,17 @@ export default function Command() {
     return () => controller.abort();
   }, [project, revision, preview]);
 
+  // «Abrir missão no projeto» pode apontar para uma missão que já não cabe nas 50 mais recentes.
+  // Relê sempre que o projeto é relido, para mostrar o estado real e não o que Hoje tinha.
+  useEffect(() => {
+    if (preview || !focusMission || !workspace?.missions || workspace.missions.some(item => item.id === focusMission)) return;
+    const controller = new AbortController();
+    pedir(`/api/command?project=${encodeURIComponent(project)}&mission=${encodeURIComponent(focusMission)}`, null, { signal: controller.signal }).then(r => {
+      if (!controller.signal.aborted) setOldMission(r.ok ? { id: focusMission, dados: r.dados.mission } : { id: focusMission, falha: r });
+    });
+    return () => controller.abort();
+  }, [project, workspace, focusMission, preview]);
+
   useEffect(() => {
     if (loadingAccess || preview) return;
     const controller = new AbortController();
@@ -143,6 +155,7 @@ export default function Command() {
   function openProject(id, missionId) {
     setMissionFilter(null);
     setFocusMission(missionId ?? null);
+    setOldMission(null);
     setTab(missionId ? "Missões" : "Visão geral");
     setSection("Projetos");
     setWriteError(null);
@@ -163,6 +176,16 @@ export default function Command() {
     : history ? missions?.filter(({ mission }) => mission.history?.length)
     : section === "Projetos" && tab === "Resultados" ? missions?.filter(({ mission }) => mission.artifact)
     : filterMissions(missions, selectedFilter?.id);
+  const missionItem = ({ id, mission, revision }) => (
+    <li key={`${selectedFilter?.id ?? "all"}-${id}`}><details open={focusMission === id || (selectedFilter && visibleMissions.length === 1) ? true : undefined}>
+      <summary>{mission.objective} · {statusLabels[mission.status] ?? mission.status}</summary>
+      <MissionDetails mission={mission} openHistory={history} />
+      {!preview && !history && <MissionActions key={revision} id={id} revision={revision} mission={mission} available={workspace.executionAvailable} busy={saving} onWrite={write} />}
+    </details></li>
+  );
+  // Só na lista sem filtro, e só enquanto a missão escolhida não estiver já nas recentes.
+  const showOld = section === "Projetos" && tab === "Missões" && !selectedFilter && focusMission && missions && !missions.some(item => item.id === focusMission);
+  const old = oldMission?.id === focusMission ? oldMission : null;
   const missionList = <article>
     <div className={styles.missionListHeader}>
       <h2 ref={missionHeading} tabIndex={-1}>{selectedFilter?.label ?? (section === "Autorizações" ? "Missões por autorizar" : history ? "Histórico de missões" : tab === "Resultados" && section === "Projetos" ? "Resultados entregues pelas IAs" : "Missões recentes")}{visibleMissions && ` (${visibleMissions.length})`}</h2>
@@ -172,15 +195,15 @@ export default function Command() {
       <button aria-pressed={!selectedFilter} onClick={() => setMissionFilter(null)}>Todas</button>
       {missionFilters.map(filter => <button key={filter.id} aria-pressed={selectedFilter?.id === filter.id} onClick={() => setMissionFilter(filter.id)}>{filter.label}</button>)}
     </nav>}
+    {showOld && <section aria-label="Missão escolhida">
+      <h3>Missão escolhida</h3>
+      {!old && <p role="status">A carregar a missão…</p>}
+      <Aviso falha={old?.falha} />
+      {old?.dados && <><p>Mais antiga do que as missões mostradas abaixo.</p><ul className={styles.messages}>{missionItem(old.dados)}</ul></>}
+    </section>}
     {workspace?.partial?.missions && <p><strong>Lista parcial:</strong> só as 50 missões mais recentes deste projeto.</p>}
     {missions && <button disabled={saving} onClick={() => setRevision(value => value + 1)}>Atualizar</button>}
-    {visibleMissions?.length ? <ul className={styles.messages}>{visibleMissions.map(({ id, mission, revision }) => (
-      <li key={`${selectedFilter?.id ?? "all"}-${id}`}><details open={focusMission === id || (selectedFilter && visibleMissions.length === 1) ? true : undefined}>
-        <summary>{mission.objective} · {statusLabels[mission.status] ?? mission.status}</summary>
-        <MissionDetails mission={mission} openHistory={history} />
-        {!preview && !history && <MissionActions key={revision} id={id} revision={revision} mission={mission} available={workspace.executionAvailable} busy={saving} onWrite={write} />}
-      </details></li>
-    ))}</ul> : <p>{missions ? "Sem registos nesta vista." : "Sem missões carregadas."}</p>}
+    {visibleMissions?.length ? <ul className={styles.messages}>{visibleMissions.map(missionItem)}</ul> : <p>{missions ? "Sem registos nesta vista." : "Sem missões carregadas."}</p>}
   </article>;
 
   // A chave reinicia o componente: o estado de um projeto nunca aparece noutro.

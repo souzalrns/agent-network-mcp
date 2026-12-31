@@ -29,7 +29,10 @@ globalThis.fetch = async (input, init = {}) => {
     const id = q.get("id");
     return Response.json(base.projects.filter(p => !id || (id.startsWith("gt.") ? p.id > id.slice(3) : id === `eq.${p.id}`)));
   }
-  if (tabela === "command_missions") return Response.json(base.missoes.slice(0, Number(q.get("limit"))));
+  if (tabela === "command_missions") {
+    const id = q.get("id"); // Consulta de uma só missão: por ID e por projeto.
+    return Response.json(id ? base.missoes.filter(m => id === `eq.${m.id}` && q.get("project_id") === `eq.${m.project_id}`) : base.missoes.slice(0, Number(q.get("limit"))));
+  }
   if (tabela === "command_messages") return Response.json([]);
   assert.fail(`tabela não prevista: ${tabela}`);
 };
@@ -81,6 +84,31 @@ test("projeto: com mais de 50 missões, a resposta diz que é parcial", async ()
 
 const comentario = (id, body = `Registo ${id}`) => ({ id, body, user: { login: "souzalrns" }, created_at: new Date(Date.UTC(2026, 0, 1) + id * 60_000).toISOString() });
 const pagina = (n, tamanho = 100) => Array.from({ length: tamanho }, (_, i) => comentario((n - 1) * 100 + i + 1));
+test("projeto: abre por ID uma missão que já não cabe nas 50 mais recentes", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const antiga = missao(id, "a", { status: "validated", executor: "x", lease: { id: "segredo", expiresAt: 5 } });
+  reiniciar({ missoes: [...Array.from({ length: 60 }, (_, i) => missao(String(i), "a", { status: "completed" })), antiga] });
+  assert.equal((await pedir(command, "?project=a")).d.missions.some(m => m.id === id), false);
+  const { s, d, cache } = await pedir(command, `?project=a&mission=${id}`);
+  assert.deepEqual([s, cache, Object.keys(d)], [200, "no-store", ["mission"]]);
+  assert.deepEqual([d.mission.id, d.mission.revision, d.mission.mission.status, d.mission.mission.lease], [id, 3, "validated", { expiresAt: 5 }]);
+});
+test("projeto: missão por ID recusa ID inválido, inexistente, de outro projeto, projeto excluído e falha", async () => {
+  const id = "11111111-1111-4111-8111-111111111111", outro = "22222222-2222-4222-8222-222222222222";
+  reiniciar({ missoes: [missao(id, "b"), missao(outro, "vianna-gestao")] });
+  for (const [query, esperado] of [
+    ["?project=a&mission=abc", 400], ["?project=a&mission=", 400], [`?project=a&mission=${outro}`, 404],
+    [`?project=a&mission=${id}`, 404], [`?project=vianna-gestao&mission=${outro}`, 403], [`?project=z&mission=${id}`, 404],
+  ]) {
+    const { s, d } = await pedir(command, query);
+    assert.deepEqual([s, d.mission], [esperado, undefined], query);
+  }
+  base.falha = "command_missions";
+  assert.equal((await pedir(command, `?project=b&mission=${id}`)).s, 503);
+  reiniciar({ sessao: false });
+  assert.equal((await pedir(command, `?project=b&mission=${id}`)).s, 401);
+  assert.equal(base.pedidos.length, 0);
+});
 test("comunicação: mostra os registos mais recentes, e não os da primeira página", async () => {
   delete process.env.COMMAND_GITHUB_TOKEN;
   reiniciar({ github: [[comentario(1, "GPT: LRNS-HANDSHAKE-01 confirmado"), ...pagina(1).slice(1)], pagina(2), pagina(3, 7)] });

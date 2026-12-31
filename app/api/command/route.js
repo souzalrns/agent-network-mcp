@@ -51,7 +51,8 @@ export async function GET(request) {
   if (db instanceof Response) return db;
 
   try {
-    const project = new URL(request.url).searchParams.get("project");
+    const query = new URL(request.url).searchParams;
+    const project = query.get("project"), missionId = query.get("mission");
     if (project === null) {
       const [{ data, error }, links] = await Promise.all([
         db.from("projects").select("id, name, status").order("name").order("id"), carregarLinks(db),
@@ -60,10 +61,19 @@ export async function GET(request) {
     }
 
     if (!projectId.safeParse(project).success) return json({ error: "Projeto inválido." }, 400);
+    if (missionId !== null && !missionAction.missionId.safeParse(missionId).success) return json({ error: "Missão inválida." }, 400);
     if (!isCommandProject(project)) return json({ error: "Projeto fora do âmbito do Command." }, 403);
     const { data: exists, error } = await db.from("projects").select("id").eq("id", project).maybeSingle();
     if (error) return unavailable();
     if (!exists) return json({ error: "Projeto inexistente." }, 404);
+
+    // Uma só missão, por ID: o painel abre assim as que já não cabem nas mais recentes.
+    if (missionId !== null) {
+      const { data: row, error: readError } = await db.from("command_missions").select(missionFields)
+        .eq("id", missionId).eq("project_id", project).maybeSingle();
+      if (readError) return unavailable();
+      return row ? json({ mission: missionView(row) }) : json({ error: "Missão inexistente neste projeto." }, 404);
+    }
 
     const [missions, messages] = await Promise.all([
       db.from("command_missions").select(missionFields)
