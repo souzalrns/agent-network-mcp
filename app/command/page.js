@@ -6,9 +6,10 @@ import { Today, Portfolio } from "./portfolio-view.js";
 import { groupProjects } from "./portfolio.mjs";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
+import TodosOsAcessos from "./acessos-view.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
-const sections = ["Hoje","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
+const sections = ["Hoje","Acessos","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
 const stages = ["Planeamento","Execução","Revisão independente","Correções","Validação final","Entrega"];
 const statusLabels = {
@@ -134,7 +135,7 @@ export default function Command() {
     else setWriteError("Não foi possível terminar a sessão. Tente novamente.");
   }
 
-  const isOverview = section === "Hoje" || section === "Portfólio" || section === "Negócios";
+  const isOverview = section === "Hoje" || section === "Acessos" || section === "Portfólio" || section === "Negócios";
   function openProject(id) {
     setMissionFilter(null);
     setTab("Visão geral");
@@ -237,6 +238,7 @@ export default function Command() {
         </form>
       </article>}
       {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
+        : section === "Acessos" ? <TodosOsAcessos projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onLogin={() => setShowLogin(true)} />
         : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setTab(t);}}>{t}</button>)}</nav>
