@@ -156,10 +156,22 @@ test("se a barreira falhar, a resposta não diz que parou, mas o interruptor fic
   assert.equal((await pedir("executor", { type: "claim" })).status, 423);
 });
 
-test("falha a ler o interruptor conta como parado", async () => {
+test("falha a ler o interruptor: o worker conta como parado, o painel recebe erro e nunca «parada»", async () => {
   criar();
   estado.antes = async (m, t) => t === "project_state" ? "falha" : undefined;
   assert.equal((await pedir("executor", { type: "claim" })).status, 423);
+  for (const query of ["", "?project=teste"]) {
+    const r = await consultar(query);
+    assert.deepEqual([r.status, r.ligada, r.geral], [503, undefined, undefined]);
+  }
+});
+
+test("parada de um projeto confirmada, com o geral ilegível: diz por confirmar, não parado", async () => {
+  criar();
+  let leituras = 0;
+  estado.antes = async (m, t) => m === "GET" && t === "project_state" && ++leituras === 1 ? "falha" : undefined;
+  const r = await mudar({ ligada: false, project: "teste" });
+  assert.deepEqual([r.status, r.geral, r.projeto, r.ligada], [200, null, false, false]);
 });
 
 test("a parada exige sessão, mesma origem, dados válidos e um projeto do Command", async () => {
