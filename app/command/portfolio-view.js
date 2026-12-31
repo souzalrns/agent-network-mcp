@@ -2,6 +2,7 @@
 import { workOrder, portfolioGroups, planUrl, pendingUrl, matchPortfolioProject } from './portfolio.mjs';
 import styles from './command.module.css';
 import Acessos from './acessos.js';
+import { isApp } from '../../lib/commandProjects.js';
 
 export function Today({ onPortfolio, onMissions, preview }) {
   return <div className={styles.today}>
@@ -54,6 +55,11 @@ export function Portfolio({ projects, links = {}, preview, catalogError, onProje
             <a href={item.source} target="_blank" rel="noreferrer">Repositório público ↗</a>
           </article>;
         })}
+        {group.id === 'products' && realCatalog.filter(p => isApp(p.id)).map(p => <article key={p.id} className={styles.portfolioCard}>
+          <div className={styles.portfolioTitle}><h3>{p.name || p.id}</h3><span className={styles.portfolioTag}>{p.status === 'pausado' ? 'Em pausa' : p.status === 'ideia' ? 'Ideia' : 'Em desenvolvimento'}</span></div>
+          <Acessos links={links[p.id]} />
+          <button onClick={() => onProject(String(p.id))}>Abrir projeto operacional</button>
+        </article>)}
       </div>
     </section>)}
     <article><h2>Catálogo operacional protegido</h2>
@@ -61,7 +67,7 @@ export function Portfolio({ projects, links = {}, preview, catalogError, onProje
         : catalogError ? <p>Catálogo indisponível: {catalogError}</p>
         : !realCatalog.length ? <p>A carregar ou sem registos operacionais.</p>
         : <><p>Os itens abaixo estão registados no catálogo, mas ainda não têm classificação validada como negócio, aplicação ou área técnica. Não são contados como organizações distintas.</p>
-          <div className={styles.catalogList}>{realCatalog.filter(p => !matchedIds.has(p.id)).map(p => <button key={p.id} onClick={() => onProject(String(p.id))}>{p.name || p.id} →</button>)}</div></>}
+          <div className={styles.catalogList}>{realCatalog.filter(p => !matchedIds.has(p.id) && !isApp(p.id)).map(p => <button key={p.id} onClick={() => onProject(String(p.id))}>{p.name || p.id} →</button>)}</div></>}
     </article>
   </div>;
 }

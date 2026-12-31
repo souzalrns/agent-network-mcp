@@ -1,4 +1,4 @@
-import { filtroSemAgente } from "../../../lib/commandProjects.js";
+import { filtroSemAgente, filtroApps } from "../../../lib/commandProjects.js";
 import { createClient } from "@supabase/supabase-js";
 import { sessaoValida } from "./_lib/session.js";
 
@@ -100,7 +100,7 @@ export async function GET(request) {
   }
 
   // 4. Cobertura de conhecimento por agente
-  const { data: projetos } = await supabase.from("projects").select("id").not("id", "in", filtroSemAgente);
+  const { data: projetos } = await supabase.from("projects").select("id").not("id", "in", filtroSemAgente).not("id", "like", filtroApps);
   const { data: chunks } = await supabase.from("knowledge_chunks").select("agent_id");
 
   const totalAgentes = projetos ? projetos.length : 0;
