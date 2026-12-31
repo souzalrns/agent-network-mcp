@@ -1,6 +1,6 @@
 # Painel do Command: integração
 
-Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (decisões em Hoje) e #53 (comunicação). O #38 não foi integrado; o #49 já está em `main` e foi junto neste ramo. Não muda o motor, não precisa de migração e não traz dependências novas.
+Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (decisões em Hoje) e #53 (comunicação). O #38 não foi integrado; os #49, #55, #56 e #57 já estão em `main` e foram juntos neste ramo. Não muda o motor, não precisa de migração e não traz dependências novas.
 
 **Estado:** pronto para revisão. Não está em produção e nenhuma IA real correu.
 
@@ -9,7 +9,8 @@ Junta num só ramo as entregas dos PRs #47 (motor, inventário, parada), #51 (de
 | Ecrã | Fonte | Regras |
 |---|---|---|
 | Hoje | `/api/command/decisions`, `/api/command/pausa` | Missões por autorizar e entregas validadas por registar. Autorizar só coloca na fila |
-| Portfólio e Negócios | `/api/command/inventory` (contrato v2) | Uma só vista; Negócios é o mesmo ecrã filtrado. Fonte parcial ou indisponível fica escrita no ecrã |
+| Acessos | `/api/command` (`links`) | Um botão por endereço registado, agrupado como em Projetos. Só com sessão |
+| Portfólio e Negócios | `/api/command/inventory` (contrato v2) | Uma só vista; Negócios é o mesmo ecrã filtrado. As aplicações `app-…` da base de dados têm cartão em «Aplicações independentes» e não se repetem em «Outros registos». Fonte parcial ou indisponível fica escrita no ecrã |
 | Projetos | Inventário e `/api/command?project=` | Próxima ação, tarefas, bloqueios, missões, execução, resultados e histórico |
 | Missões | `/api/command`, `/api/command/pausa` | Interruptor geral e do projeto. Ligar pede confirmação; parar não |
 | Comunicação | `/api/command/coordination` | Horários como configuração registada; últimos registos da fila #52, com link |

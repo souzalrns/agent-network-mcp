@@ -38,6 +38,10 @@ test("negócios, aplicações e infraestrutura batem certo com o portfólio publ
   // Coordenar aplicações não é ser uma aplicação.
   assert.equal(montarInventario([{ id: "apps-produto" }], []).itens[0].tipo, "agente");
 });
+test("uma aplicação «app-…» da base de dados é aplicação; a palavra parecida não chega", () => {
+  const inv = montarInventario([{ id: "app-exemplo" }, { id: "aplicacao-estranha" }, { id: "o-bode" }], []);
+  assert.deepEqual(Object.fromEntries(inv.itens.map(i => [i.id, i.tipo])), { "app-exemplo": "produto", "aplicacao-estranha": "por_classificar", "o-bode": "negocio" });
+});
 test("cada correspondência de área tem prova na ficha do projeto ou no portfólio", () => {
   for (const [area, { projeto, prova }] of Object.entries(CORRESPONDENCIAS)) {
     const ficha = JSON.stringify(AGENTS[projeto] ?? portfolioGroups.flatMap(g => g.items).find(i => i.id === projeto) ?? "").replace(/\\n\s*/g, " ");

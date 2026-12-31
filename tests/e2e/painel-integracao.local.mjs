@@ -21,6 +21,8 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   console.log(`\n== ${nome} ${viewport.width}px`);
   sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas");
   sql(`insert into dashboard_auth values (1, '${gerarHashPassword(SENHA)}') on conflict (id) do update set password_hash = excluded.password_hash`);
+  const link = nome => [{ nome, url: `https://exemplo.invalid/${encodeURIComponent(nome)}` }];
+  sql(`insert into project_state (project, key, value) values ('lrnsdigital', 'command_links', '${JSON.stringify({ viannalegal: link("Site fictício"), "o-bode": link("Jornal fictício"), "app-ficticia": link("App fictícia"), "vianna-gestao": link("PRIVADO-NAO-MOSTRAR") })}')`);
   fs.rmSync(FALHA_GITHUB, { force: true });
   const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2 })).newPage();
   const erros = [];
@@ -39,7 +41,10 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await p.getByText("Consultar demonstração sem login").click();
   await ver("A demonstração não consulta decisões privadas");
   await foto("0-demonstracao");
-  await botao("Entrar").click();
+  await menu("Acessos");
+  await ver("Acessos protegidos", "Acessos sem sessão: protegido");
+  ck("Acessos sem sessão: nenhum endereço", await p.locator("a[href*='exemplo.invalid']").count(), 0);
+  await botao("Entrar").first().click();
   await p.fill("#command-password", SENHA);
   await p.click("button[type=submit]");
   await ver("Nada à tua espera.", "Hoje vazio não finge trabalho");
@@ -91,7 +96,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await botao("Execução (IA)").click();
   await ver("Parada em todos os projetos");
   await botao("Ligar…").first().click();
-  ck("sem confirmar, nada liga", sql("select count(*) from project_state"), "0");
+  ck("sem confirmar, nada liga", sql("select count(*) from project_state where key like 'command_execucao%'"), "0");
   await foto("3-confirmar-ligar");
   await botao("Confirmo: ligar").click();
   await ver("Parada neste projeto", "só o geral ligado: o projeto continua parado");
@@ -202,14 +207,28 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await p.locator("select").selectOption("teste-b");
   await ver("Sem registos nesta vista.", "projeto vazio");
 
+  // Acessos: um botão por endereço registado, agrupados como em Projetos
+  await menu("Acessos");
+  await ver("Cada botão abre num separador novo.", "ecrã Acessos aberto");
+  ck("Acessos: só os endereços dos projetos visíveis", (await p.locator("main a[href*='exemplo.invalid']").allTextContents()).sort(), ["App fictícia", "Jornal fictício", "Site fictício"]);
+  ck("Acessos: a aplicação está em Aplicações independentes", await p.getByRole("region", { name: "Aplicações independentes" }).getByRole("link", { name: "App fictícia" }).count(), 1);
+  await foto("13-acessos");
+
   // Portfólio e Negócios
   await menu("Portfólio");
   await ver("Tarefa fictícia do site");
   await ver("Pendências sem projeto associado (1)");
+  // Cada registo do catálogo tem um só cartão, no grupo certo
+  for (const [titulo, grupo] of [["Aplicação fictícia", "Aplicações independentes"], ["O Bode", "Negócios e canais próprios"]]) {
+    ck(`${titulo}: um só cartão`, await p.getByRole("heading", { name: titulo, exact: true }).count(), 1);
+    ck(`${titulo}: em ${grupo}`, await p.getByRole("region", { name: grupo }).getByRole("heading", { name: titulo, exact: true }).count(), 1);
+  }
+  ck("a aplicação mostra a tarefa do inventário", await p.getByRole("region", { name: "Aplicações independentes" }).getByText("Tarefa fictícia da aplicação").count(), 1);
   await foto("8-portfolio");
   await menu("Negócios");
   await ver("só com os negócios");
   ck("Negócios não repete as áreas de agentes", await p.getByText("Outros registos: área de agentes").count(), 0);
+  ck("Negócios: O Bode aparece, a aplicação não", [await p.getByRole("heading", { name: "O Bode", exact: true }).count(), await p.getByRole("heading", { name: "Aplicação fictícia", exact: true }).count()], [1, 0]);
   await foto("9-negocios");
   await p.route("**/api/command/inventory", async r => { const x = await r.fetch(); const j = await x.json(); await r.fulfill({ json: { ...j, completo: false, completoPorFonte: { projects: true, pendencias_negocio: false } } }); });
   await botao("Atualizar inventário").click();

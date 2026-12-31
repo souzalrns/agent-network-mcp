@@ -1,4 +1,4 @@
-import { filtroSemAgente } from "../../../../lib/commandProjects.js";
+import { filtroSemAgente, filtroApps } from "../../../../lib/commandProjects.js";
 import { createClient } from "@supabase/supabase-js";
 import { sessaoValida } from "../_lib/session.js";
 
@@ -37,7 +37,7 @@ export async function GET(request) {
       .from("pendencias_negocio")
       .select("id, area_slug, area_label, titulo, status, prioridade, tipo, requer_intervencao_humana, bloqueado_por, prazo, created_at")
       .eq("status", "pendente"),
-    supabase.from("projects").select("id, name, status").not("id", "in", filtroSemAgente),
+    supabase.from("projects").select("id, name, status").not("id", "in", filtroSemAgente).not("id", "like", filtroApps),
     supabase.from("agent_log").select("agent, custo_estimado"),
     supabase.from("code_tasks").select("status"),
   ]);

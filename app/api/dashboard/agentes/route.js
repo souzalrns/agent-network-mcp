@@ -1,4 +1,4 @@
-import { filtroSemAgente } from "../../../../lib/commandProjects.js";
+import { filtroSemAgente, filtroApps } from "../../../../lib/commandProjects.js";
 import { createClient } from "@supabase/supabase-js";
 import { sessaoValida } from "../_lib/session.js";
 
@@ -37,7 +37,7 @@ export async function GET(request) {
 
   const desde30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const [{ data: projetos }, { data: chunks }, { data: logs }] = await Promise.all([
-    supabase.from("projects").select("id, name, status").not("id", "in", filtroSemAgente),
+    supabase.from("projects").select("id, name, status").not("id", "in", filtroSemAgente).not("id", "like", filtroApps),
     supabase.from("knowledge_chunks").select("agent_id"),
     supabase.from("agent_log").select("agent, created_at, success").gte("created_at", desde30),
   ]);

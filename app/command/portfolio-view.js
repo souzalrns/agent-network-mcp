@@ -1,7 +1,8 @@
 "use client";
-import { workOrder, portfolioGroups, planUrl, pendingUrl, matchPortfolioProject } from './portfolio.mjs';
+import { workOrder, portfolioGroups, planUrl, pendingUrl, matchPortfolioProject, outsidePortfolio } from './portfolio.mjs';
 import styles from './command.module.css';
 import Acessos from './acessos.js';
+import { isApp } from '../../lib/commandProjects.js';
 import { InventorySource, InventorySummary, Orphans } from './inventory-view.js';
 
 const outrosTipos = ['negocio', 'produto', 'infraestrutura', 'agente', 'por_classificar'];
@@ -40,8 +41,7 @@ export function Portfolio({ projects, links = {}, inventory, onReload, businessO
   const dados = preview ? null : inventory?.dados;
   const groups = portfolioGroups.filter(group => !businessOnly || group.id === 'business');
   const inventoryOf = item => dados?.itens.find(i => i.id === (item.operationalId ?? item.id));
-  const shown = new Set(portfolioGroups.flatMap(group => group.items.flatMap(item => [matchPortfolioProject(item, realCatalog)?.id, inventoryOf(item)?.id])).filter(Boolean).map(String));
-  const others = realCatalog.filter(p => !shown.has(String(p.id)));
+  const others = outsidePortfolio(realCatalog);
   return <div className={styles.today}>
     <article className={styles.todayLead}>
       <h2>{businessOnly ? 'Negócios' : 'Organização do portfólio'}</h2>
@@ -64,6 +64,12 @@ export function Portfolio({ projects, links = {}, inventory, onReload, businessO
             <a href={item.source} target="_blank" rel="noreferrer">Repositório público ↗</a>
           </article>;
         })}
+        {group.id === 'products' && realCatalog.filter(p => isApp(p.id)).map(p => <article key={p.id} className={styles.portfolioCard}>
+          <div className={styles.portfolioTitle}><h3>{p.name || p.id}</h3><span className={styles.portfolioTag}>{p.status === 'pausado' ? 'Em pausa' : p.status === 'ideia' ? 'Ideia' : 'Em desenvolvimento'}</span></div>
+          <InventorySummary item={dados?.itens.find(i => i.id === String(p.id))} />
+          <Acessos links={links[p.id]} />
+          <button onClick={() => onProject(String(p.id))}>Abrir projeto</button>
+        </article>)}
       </div>
     </section>)}
     {preview ? <article><h2>Catálogo operacional protegido</h2><p>Entre para consultar os projetos cadastrados na rede. Esta vista sem login não mostra nomes ou dados privados.</p><button onClick={onLogin}>Entrar na área operacional</button></article>

@@ -1,3 +1,5 @@
+import { isApp } from '../../lib/commandProjects.js';
+
 // Catálogo inicial de referências PÚBLICAS confirmadas no GitHub.
 // Não é a lista canónica de todos os negócios e não contém dados pessoais,
 // credenciais, repositórios privados, estado operacional nem tarefas duplicadas.
@@ -20,6 +22,7 @@ export const portfolioGroups = [
     { id: 'viannalegal', title: 'ViannaLegal', kind: 'Site e presença editorial', source: github + 'viannalegal-site', next: 'Preparar o piloto de marketing e medição de contactos.', plan: 'Prioridade comercial', operationalId: 'viannalegal' },
     { id: 'sst', title: 'SST Portugal', kind: 'Site de consultoria', source: github + 'sst-portugal-site', next: 'Verificar a prontidão atual e registar o próximo passo antes de promover.', plan: 'Avaliar', operationalId: 'sst' },
     { id: 'canidelo', title: 'Canidelo / Vista Mar', kind: 'Canal imobiliário', source: github + 'vistamar-gaia', next: 'Confirmar a situação atual e consolidar os canais duplicados, se aplicável.', plan: 'Avaliar', operationalId: 'canidelo' },
+    { id: 'o-bode', title: 'O Bode', kind: 'Jornal digital (redação e site)', source: github + 'network-agents-setup/tree/claude/bode-editorial-planning-0k7bem/verticals/editorial', next: 'Em teste, por lançar. Decidir P-91 a P-94, depois domínio, registo na ERC, política de privacidade e Postiz.', plan: 'Em teste', operationalId: 'o-bode' },
   ] },
   { id: 'products', title: 'Aplicações independentes', items: [
     { id: 'estoque', title: 'Estoque de Casa', kind: 'Aplicação de consumo', source: github + 'estoque-de-casa', next: 'Rever prontidão e evidências dos testes antes de definir a distribuição.', plan: 'Avaliar', operationalId: 'estoque' },
@@ -36,14 +39,21 @@ export function matchPortfolioProject(item, projects = []) {
   return item.operationalId ? projects.find(project => String(project.id) === item.operationalId) : undefined;
 }
 
+// O que não tem cartão próprio no Portfólio. As aplicações «app-…» já aparecem em «Aplicações independentes».
+export function outsidePortfolio(projects = []) {
+  const comCartao = new Set(portfolioGroups.flatMap(group => group.items.map(item => item.operationalId)));
+  return projects.filter(project => !comCartao.has(String(project.id)) && !isApp(project.id));
+}
+
 // Lista de «Projetos»: primeiro os do portfólio, pelos mesmos grupos; depois o resto do catálogo.
 export function groupProjects(projects = []) {
-  const usados = new Set();
   const grupos = portfolioGroups.map(group => ({
     title: group.title,
-    projects: group.items.map(item => matchPortfolioProject(item, projects)).filter(Boolean),
+    projects: [
+      ...group.items.map(item => matchPortfolioProject(item, projects)).filter(Boolean),
+      ...(group.id === 'products' ? projects.filter(project => isApp(project.id)) : []),
+    ],
   }));
-  for (const grupo of grupos) for (const project of grupo.projects) usados.add(project.id);
-  grupos.push({ title: 'Outros negócios e áreas', projects: projects.filter(project => !usados.has(project.id)) });
+  grupos.push({ title: 'Outros negócios e áreas', projects: outsidePortfolio(projects) });
   return grupos.filter(grupo => grupo.projects.length);
 }
