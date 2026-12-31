@@ -1,3 +1,5 @@
+import { isApp } from '../../lib/commandProjects.js';
+
 // Catálogo inicial de referências PÚBLICAS confirmadas no GitHub.
 // Não é a lista canónica de todos os negócios e não contém dados pessoais,
 // credenciais, repositórios privados, estado operacional nem tarefas duplicadas.
@@ -42,7 +44,10 @@ export function groupProjects(projects = []) {
   const usados = new Set();
   const grupos = portfolioGroups.map(group => ({
     title: group.title,
-    projects: group.items.map(item => matchPortfolioProject(item, projects)).filter(Boolean),
+    projects: [
+      ...group.items.map(item => matchPortfolioProject(item, projects)).filter(Boolean),
+      ...(group.id === 'products' ? projects.filter(project => isApp(project.id)) : []),
+    ],
   }));
   for (const grupo of grupos) for (const project of grupo.projects) usados.add(project.id);
   grupos.push({ title: 'Outros negócios e áreas', projects: projects.filter(project => !usados.has(project.id)) });
