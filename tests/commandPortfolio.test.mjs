@@ -55,3 +55,11 @@ test('o painel antigo não conta estes projetos como agentes', () => {
     assert.match(src,/from\("projects"\)[^;,]*(,[^;]*?)?\.not\("id", "in", filtroSemAgente\)/);
   }
 });
+test('o ecrã Acessos junta os endereços de todos os projetos e não mostra nada sem sessão', () => {
+  const page=readFileSync(new URL('../app/command/page.js',import.meta.url),'utf8');
+  const view=readFileSync(new URL('../app/command/acessos-view.js',import.meta.url),'utf8');
+  assert.match(page,/const sections = \["Hoje","Acessos",/);
+  assert.match(page,/section === "Acessos" \? <TodosOsAcessos/);
+  assert.match(view,/if \(preview\) return/);
+  assert.doesNotMatch(view,/https?:\/\//);
+});
