@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getClient } from "../../../lib/memory.js";
 import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
-import { carregarLinks } from "../../../lib/commandLinks.mjs";
+import { carregarLinks, linksVisiveis } from "../../../lib/commandLinks.mjs";
 import { isCommandProject } from "../../../lib/commandProjects.js";
 import { commandWorkers, projectReady } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
@@ -57,7 +57,9 @@ export async function GET(request) {
       const [{ data, error }, links] = await Promise.all([
         db.from("projects").select("id, name, status").order("name").order("id"), carregarLinks(db),
       ]);
-      return error ? unavailable() : json({ projects: data.filter(project => isCommandProject(project.id)), links });
+      if (error) return unavailable();
+      const projects = data.filter(project => isCommandProject(project.id));
+      return json({ projects, links: linksVisiveis(links, projects) });
     }
 
     if (!projectId.safeParse(project).success) return json({ error: "Projeto inválido." }, 400);

@@ -1,3 +1,4 @@
+// form-action inclui a redação d'O Bode: o formulário do Command passa para lá com um bilhete (lib/commandBilhetes.mjs).
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async headers() {
@@ -8,7 +9,7 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
+          { key: "Content-Security-Policy", value: `frame-ancestors 'none'; base-uri 'self'; form-action 'self' ${new URL(process.env.EDITORIAL_URL ?? "https://editorial-teste.vercel.app").origin}` },
         ],
       },
       {

@@ -14,7 +14,7 @@ export async function GET(request) {
       lerTudo(() => db.from("projects").select("id, name, status")),
       // As pendências da Vianna Gestão não são lidas; em `projects`, só montarInventario a exclui.
       lerTudo(() => db.from("pendencias_negocio")
-        .select("id, titulo, area_slug, tipo, prioridade, prazo, status, bloqueado_por, requer_intervencao_humana, updated_at")
+        .select("id, titulo, detalhe, area_slug, tipo, prioridade, prazo, status, bloqueado_por, requer_intervencao_humana, updated_at")
         .or("area_slug.is.null,area_slug.not.ilike.*vianna*gest*")),
     ]);
     return json(montarInventario(projects.linhas, pendencias.linhas,

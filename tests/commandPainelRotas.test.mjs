@@ -10,7 +10,7 @@ const comunicacao = await import("../app/api/command/coordination/route.js");
 const command = await import("../app/api/command/route.js");
 
 const base = {};
-const reiniciar = extra => Object.assign(base, { sessao: true, falha: null, pedidos: [], github: [], projects: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "vianna-gestao", name: "Privado" }], missoes: [], ...extra });
+const reiniciar = extra => Object.assign(base, { sessao: true, falha: null, pedidos: [], github: [], links: {}, projects: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "vianna-gestao", name: "Privado" }], missoes: [], ...extra });
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   const q = url.searchParams;
@@ -34,6 +34,7 @@ globalThis.fetch = async (input, init = {}) => {
     return Response.json(id ? base.missoes.filter(m => id === `eq.${m.id}` && q.get("project_id") === `eq.${m.project_id}`) : base.missoes.slice(0, Number(q.get("limit"))));
   }
   if (tabela === "command_messages") return Response.json([]);
+  if (tabela === "project_state") return Response.json(q.get("key") === "eq.command_links" ? [{ value: base.links }] : []);
   assert.fail(`tabela não prevista: ${tabela}`);
 };
 const pedir = async (rota, query = "") => {
@@ -80,6 +81,19 @@ test("projeto: com mais de 50 missões, a resposta diz que é parcial", async ()
   base.missoes = base.missoes.slice(0, 50);
   ({ d } = await pedir(command, "?project=a"));
   assert.deepEqual([d.missions.length, d.partial.missions], [50, false]);
+});
+
+test("catálogo: só saem os endereços dos projetos que a resposta mostra", async () => {
+  const link = nome => [{ nome, url: `https://exemplo.test/${nome}` }];
+  reiniciar({ links: { a: link("a"), "vianna-gestao": link("privado"), "fora-do-catalogo": link("fora") } });
+  const { s, d } = await pedir(command);
+  assert.deepEqual([s, d.projects.map(p => p.id), d.links], [200, ["a", "b"], { a: link("a") }]);
+});
+test("projeto: as pendências têm uma só fonte, o inventário", async () => {
+  reiniciar();
+  const { d } = await pedir(command, "?project=a");
+  assert.equal("pending" in d, false);
+  assert.equal(base.pedidos.some(p => p.tabela === "pendencias_negocio"), false);
 });
 
 const comentario = (id, body = `Registo ${id}`) => ({ id, body, user: { login: "souzalrns" }, created_at: new Date(Date.UTC(2026, 0, 1) + id * 60_000).toISOString() });

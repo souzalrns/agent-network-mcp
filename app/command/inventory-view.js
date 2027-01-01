@@ -31,7 +31,7 @@ export function InventorySummary({ item }) {
 
 function Tarefas({ lista }) {
   return <ul className={styles.tarefas}>{lista.map(p => <li key={p.id}>
-    {p.titulo}
+    {p.detalhe ? <details><summary>{p.titulo}</summary><p>{p.detalhe}</p></details> : p.titulo}
     <small>{[p.estado, p.prioridade && `prioridade ${p.prioridade}`, p.responsavel, p.prazo && `prazo ${dia(p.prazo)}`, p.atualizadaEm && `atualizada ${dia(p.atualizadaEm)}`].filter(Boolean).join(" · ")}</small>
     {p.bloqueada && <small className={styles.bloqueio}>Bloqueada: {p.bloqueio || "depende de terceiros; motivo não registado"}</small>}
   </li>)}</ul>;
@@ -73,7 +73,7 @@ export function ProjectOverview({ project, inventory, onReload, missions, missio
       </div>
       <div>
         <article><h2>Próxima ação</h2>{semDados ? <p>{semDados}</p> : item.proximaAcao ? <Tarefas lista={[item.proximaAcao]} /> : <p>Nenhuma ação registada.</p>}</article>
-        <article><h2>Tarefas abertas{item && ` (${abertas.length})`}</h2>
+        <article><h2>O que falta{item && ` (${abertas.length})`}</h2>
           {semDados ? <p>{semDados}</p> : abertas.length ? <Tarefas lista={abertas.slice(0, LIMITE)} /> : <p>Sem tarefas abertas nesta fonte.</p>}
           {abertas.length > LIMITE && <details><summary>Ver mais {abertas.length - LIMITE}</summary><Tarefas lista={abertas.slice(LIMITE)} /></details>}
           {fechadas.length > 0 && <details><summary>Fechadas ({fechadas.length})</summary><Tarefas lista={fechadas} /></details>}

@@ -8,6 +8,7 @@ import CoordinationView from "./coordination-view.js";
 import { groupProjects } from "./portfolio.mjs";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
+import RedacaoOBode from "./o-bode.js";
 import TodosOsAcessos from "./acessos-view.js";
 import Aviso from "./aviso.js";
 import ExecutionControl from "./execution-view.js";
@@ -254,6 +255,7 @@ export default function Command() {
           {project && !preview && <article className={styles.acessosCard}><h2>Acessos</h2>
             {catalog.links?.[project] ? <Acessos links={catalog.links[project]} /> : <p>Sem endereço registado para este projeto.</p>}
           </article>}
+          {project === "o-bode" && !preview && <RedacaoOBode />}
           <div className={styles.metrics}>
             <article><h2>Registo no catálogo</h2><p>{selected?.status || "—"}</p></article>
             {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>

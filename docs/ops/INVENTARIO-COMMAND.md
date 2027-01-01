@@ -22,7 +22,7 @@ As pendências técnicas do motor continuam em `network-agents-setup/docs/initia
     "abertas": 1, "bloqueadas": 0, "decisoesHumanas": 1,
     "porEstado": { "pendente": 1, "concluido": 1 },
     "pendencias": [
-      { "id": "uuid", "area": "exemplo", "titulo": "…", "estado": "pendente", "aberta": true, "tipo": "acao", "prioridade": "alta", "prazo": null, "responsavel": "decisão humana", "bloqueada": false, "bloqueio": null, "atualizadaEm": "2026-01-01" },
+      { "id": "uuid", "area": "exemplo", "titulo": "…", "estado": "pendente", "aberta": true, "tipo": "acao", "prioridade": "alta", "prazo": null, "responsavel": "decisão humana", "bloqueada": false, "bloqueio": null, "atualizadaEm": "2026-01-01", "detalhe": "…" },
       { "id": "uuid", "area": "exemplo", "titulo": "…", "estado": "concluido", "aberta": false, "…": "…" }
     ]
   }],
@@ -37,7 +37,9 @@ As pendências técnicas do motor continuam em `network-agents-setup/docs/initia
 - **`estadoCatalogo` não é prova.** «aberto» só diz que a área existe. `estadoComprovado` fica «por confirmar» até haver uma fonte com evidência.
 - **Próxima ação:** primeiro o que não está bloqueado, depois a prioridade. Um `bloqueio_externo` conta como bloqueado, mesmo sem motivo escrito. Uma nota `info` nunca é ação. Sem nada a fazer, vem `null`.
 - **`vianna-gestao` está excluído**: as pendências logo na consulta à base; os projetos só na montagem, depois de lidos. Nenhum dos dois sai na resposta.
-- Títulos de pendências são privados: nunca os guardar em cache nem usar na demonstração.
+- **Detalhe:** `detalhe` só acompanha as pendências com projeto (`null` se não houver). Em `semProjeto` não sai.
+- **Fonte única:** `/api/command?project=` não devolve pendências. O ecrã «O que falta» lê este inventário.
+- Títulos e detalhes de pendências são privados: nunca os guardar em cache nem usar na demonstração.
 
 ## Correspondências entre áreas e projetos
 Conferidas em 29/12/2026 com os valores reais de `projects` e `pendencias_negocio` (só leitura; áreas, estados e contagens, sem títulos). A prova de cada uma está em `lib/commandInventory.mjs` e um teste confirma-a.

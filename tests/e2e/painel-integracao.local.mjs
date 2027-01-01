@@ -19,10 +19,10 @@ const estado = id => sql(`select mission->>'status' from command_missions where 
 const browser = await chromium.launch();
 for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["computador", { width: 1280, height: 800 }]]) {
   console.log(`\n== ${nome} ${viewport.width}px`);
-  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas");
+  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas, command_bilhetes");
   sql(`insert into dashboard_auth values (1, '${gerarHashPassword(SENHA)}') on conflict (id) do update set password_hash = excluded.password_hash`);
   const link = nome => [{ nome, url: `https://exemplo.invalid/${encodeURIComponent(nome)}` }];
-  sql(`insert into project_state (project, key, value) values ('lrnsdigital', 'command_links', '${JSON.stringify({ viannalegal: link("Site fictício"), "o-bode": link("Jornal fictício"), "app-ficticia": link("App fictícia"), "vianna-gestao": link("PRIVADO-NAO-MOSTRAR") })}')`);
+  sql(`insert into project_state (project, key, value) values ('lrnsdigital', 'command_links', '${JSON.stringify({ viannalegal: link("Site fictício"), "o-bode": [...link("Jornal fictício"), { nome: "Redação fictícia", url: "https://exemplo.invalid/redacao/entrar" }], "fora-do-catalogo": link("PRIVADO-NAO-MOSTRAR"), "app-ficticia": link("App fictícia"), "vianna-gestao": link("PRIVADO-NAO-MOSTRAR") })}')`);
   fs.rmSync(FALHA_GITHUB, { force: true });
   const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2 })).newPage();
   const erros = [];
@@ -57,6 +57,35 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await ver("Bloqueada: Resposta fictícia de terceiros");
   await ver("por confirmar", "estado comprovado por confirmar");
   await foto("1-projeto");
+
+  // O Bode: pendências de uma só fonte e entrada na redação fictícia com bilhete de uso único
+  const catalogo = await (await p.request.get(`${B}/api/command`)).text();
+  ck("servidor: nenhum endereço de projeto excluído ou fora do catálogo", /PRIVADO|fora-do-catalogo|vianna-gestao/.test(catalogo), false);
+  await p.locator("select").selectOption("o-bode");
+  await ver("O que falta (1)", "O Bode: a cancelada não conta como aberta");
+  ck("O Bode: uma só lista de pendências", await p.getByRole("heading", { name: /^O que falta/ }).count(), 1);
+  const listaDoJornal = p.locator("article", { has: p.getByRole("heading", { name: /^O que falta/ }) });
+  await listaDoJornal.locator("summary", { hasText: "Tarefa fictícia do jornal" }).click();
+  ck("O Bode: o detalhe abre", await listaDoJornal.getByText("Passos fictícios do jornal").isVisible());
+  await listaDoJornal.locator("summary", { hasText: "Fechadas (1)" }).click();
+  ck("O Bode: a cancelada aparece nas fechadas, com o estado", await listaDoJornal.locator("li", { hasText: "Tarefa fictícia cancelada do jornal" }).getByText("cancelado").isVisible());
+  await foto("14-o-bode");
+  const abrirRedacao = async b => { const [nova] = await Promise.all([p.context().waitForEvent("page"), b.click()]); await nova.waitForLoadState(); return nova; };
+  const radar = await abrirRedacao(botao("Radar de notícias"));
+  ck("redação: entra na área pedida", [await radar.locator("h1").textContent(), await radar.locator("p").textContent()], ["Entrada fictícia aceite", "Radar"]);
+  await radar.reload();
+  ck("redação: o mesmo bilhete não serve duas vezes", await radar.locator("h1").textContent(), "Entrada fictícia recusada");
+  await radar.close();
+  ck("redação: nenhum bilhete fica por gastar", sql("select count(*) from command_bilhetes"), "0");
+  const outroSite = await p.request.post(`${B}/api/command/redacao`, { headers: { "sec-fetch-site": "cross-site" }, maxRedirects: 0 });
+  const semSessao = await fetch(`${B}/api/command/redacao`, { method: "POST", headers: { "sec-fetch-site": "same-origin" }, body: new URLSearchParams({ para: "/redacao" }), redirect: "manual" });
+  ck("redação: outro site 403; sem sessão volta ao login", [outroSite.status(), semSessao.status, semSessao.headers.get("location")], [403, 303, "/command"]);
+  sql("alter table command_bilhetes rename to command_bilhetes_fora");
+  const falhou = await abrirRedacao(botao("Painel"));
+  ck("redação em falha: diz que não abriu, sem entrar", [await falhou.getByText("Não foi possível abrir a redação").count(), new URL(falhou.url()).origin], [1, B]);
+  await falhou.close();
+  sql("alter table command_bilhetes_fora rename to command_bilhetes");
+  await p.locator("select").selectOption("teste-a");
 
   // Criar pelo ecrã; autorizar e rejeitar em Hoje
   await botao("+ Nova missão").click();
@@ -212,7 +241,11 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await ver("Cada botão abre num separador novo.", "ecrã Acessos aberto");
   ck("Acessos: só os endereços dos projetos visíveis", (await p.locator("main a[href*='exemplo.invalid']").allTextContents()).sort(), ["App fictícia", "Jornal fictício", "Site fictício"]);
   ck("Acessos: a aplicação está em Aplicações independentes", await p.getByRole("region", { name: "Aplicações independentes" }).getByRole("link", { name: "App fictícia" }).count(), 1);
+  ck("Acessos: a redação abre com bilhete, não com ligação simples", [await botao("Redação fictícia").count(), await p.locator("a[href$='/redacao/entrar']").count()], [1, 0]);
   await foto("13-acessos");
+  const daLista = await abrirRedacao(botao("Redação fictícia"));
+  ck("Acessos: a redação entra direto", await daLista.locator("h1").textContent(), "Entrada fictícia aceite");
+  await daLista.close();
 
   // Portfólio e Negócios
   await menu("Portfólio");

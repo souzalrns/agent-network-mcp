@@ -115,3 +115,11 @@ test("fila: uma sessão nova retoma na próxima caixa por fazer, por prioridade"
   assert.equal(lerFila("sem listas").proxima, null);
 });
 test("nenhuma tool MCP consegue ligar a execução", () => assert.equal(Object.hasOwn(AGENTS, "lrnsdigital"), false));
+test("detalhe: acompanha as pendências do projeto e fica de fora nas que não têm projeto", () => {
+  const linha = (id, area_slug, status, detalhe) => ({ id, titulo: id, area_slug, status, detalhe });
+  const { itens: [item], semProjeto } = montarInventario([{ id: "o-bode", name: "O Bode" }],
+    [linha("1", "o-bode", "pendente", "Passos fictícios"), linha("2", "o-bode", "cancelado", ""), linha("3", "area-inventada", "pendente", "Não mostrar")]);
+  assert.deepEqual(item.pendencias.map(p => [p.id, p.aberta, p.detalhe]), [["1", true, "Passos fictícios"], ["2", false, null]]);
+  assert.equal(item.abertas, 1, "uma pendência cancelada não conta como aberta");
+  assert.equal("detalhe" in semProjeto[0], false);
+});
