@@ -22,7 +22,7 @@ export const portfolioGroups = [
     { id: 'viannalegal', title: 'ViannaLegal', kind: 'Site e presença editorial', source: github + 'viannalegal-site', next: 'Preparar o piloto de marketing e medição de contactos.', plan: 'Prioridade comercial', operationalId: 'viannalegal' },
     { id: 'sst', title: 'SST Portugal', kind: 'Site de consultoria', source: github + 'sst-portugal-site', next: 'Verificar a prontidão atual e registar o próximo passo antes de promover.', plan: 'Avaliar', operationalId: 'sst' },
     { id: 'canidelo', title: 'Canidelo / Vista Mar', kind: 'Canal imobiliário', source: github + 'vistamar-gaia', next: 'Confirmar a situação atual e consolidar os canais duplicados, se aplicável.', plan: 'Avaliar', operationalId: 'canidelo' },
-    { id: 'o-bode', title: 'O Bode', kind: 'Jornal digital (redação e site)', source: github + 'network-agents-setup/tree/claude/bode-editorial-planning-0k7bem/verticals/editorial', next: 'Em teste, por lançar. Decidir P-91 a P-94, depois domínio, registo na ERC, política de privacidade e Postiz.', plan: 'Em teste', operationalId: 'o-bode' },
+    { id: 'o-bode', title: 'O Bode', kind: 'Jornal digital (redação e site)', source: github + 'network-agents-setup/tree/main/verticals/editorial', next: 'Sistema pronto, por lançar. Faltam artigos, fontes do radar, domínio, privacidade e a questão do registo na ERC.', plan: 'Em teste', operationalId: 'o-bode' },
   ] },
   { id: 'products', title: 'Aplicações independentes', items: [
     { id: 'estoque', title: 'Estoque de Casa', kind: 'Aplicação de consumo', source: github + 'estoque-de-casa', next: 'Rever prontidão e evidências dos testes antes de definir a distribuição.', plan: 'Avaliar', operationalId: 'estoque' },

@@ -4,7 +4,7 @@ import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
 import { carregarLinks } from "../../../lib/commandLinks.mjs";
 import { isCommandProject } from "../../../lib/commandProjects.js";
-import { commandWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
+import { activeWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
 const projectId = z.string().trim().min(1).max(200);
@@ -78,7 +78,7 @@ export async function GET(request) {
       messages: messages.data,
       // null = não foi possível ler: o ecrã diz isso, em vez de «nada em falta»
       pending: pending.error ? null : pending.data,
-      executionAvailable: eligibleWorkers(commandWorkers(), project).length >= 2,
+      executionAvailable: eligibleWorkers(await activeWorkers(db), project).length >= 2,
     });
   } catch {
     return unavailable();
@@ -118,7 +118,7 @@ export async function POST(request) {
     }
 
     if (type !== "message") {
-      if (type === "queue" && eligibleWorkers(commandWorkers(), project).length < 2) {
+      if (type === "queue" && eligibleWorkers(await activeWorkers(db), project).length < 2) {
         return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
       }
       const { data: row, error: readError } = await db.from("command_missions")
