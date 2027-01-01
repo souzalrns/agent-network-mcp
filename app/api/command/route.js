@@ -64,16 +64,20 @@ export async function GET(request) {
     if (error) return unavailable();
     if (!exists) return json({ error: "Projeto inexistente." }, 404);
 
-    const [missions, messages] = await Promise.all([
+    const [missions, messages, pending] = await Promise.all([
       db.from("command_missions").select(missionFields)
         .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
       db.from("command_messages").select("id, body, created_at")
         .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+      db.from("pendencias_negocio").select("id, titulo, detalhe, tipo, prioridade, status")
+        .eq("area_slug", project).order("created_at").order("id").limit(200),
     ]);
     if (missions.error || messages.error) return unavailable();
     return json({
       missions: missions.data.map(missionView),
       messages: messages.data,
+      // null = não foi possível ler: o ecrã diz isso, em vez de «nada em falta»
+      pending: pending.error ? null : pending.data,
       executionAvailable: eligibleWorkers(commandWorkers(), project).length >= 2,
     });
   } catch {

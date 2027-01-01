@@ -6,6 +6,8 @@ import { Today, Portfolio } from "./portfolio-view.js";
 import { groupProjects } from "./portfolio.mjs";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
+import RedacaoOBode from "./o-bode.js";
+import Pendencias from "./pendencias.js";
 import TodosOsAcessos from "./acessos-view.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
@@ -246,6 +248,8 @@ export default function Command() {
           {project && !preview && <article className={styles.acessosCard}><h2>Acessos</h2>
             {catalog.links?.[project] ? <Acessos links={catalog.links[project]} /> : <p>Sem endereço registado para este projeto.</p>}
           </article>}
+          {project === "o-bode" && !preview && <RedacaoOBode />}
+          {project && !preview && workspace && !workspace.error && <Pendencias itens={workspace.pending} />}
           <div className={styles.metrics}>
             <article><h2>Estado do projeto</h2><p>{selected?.status || "—"}</p></article>
             {missionFilters.map(({ id, label }) => <button type="button" className={styles.metricButton} key={id} disabled={!missions} onClick={() => openMissionFilter(id)}>
@@ -257,7 +261,7 @@ export default function Command() {
           <div className={styles.columns}>
             <div><article><h2>Resumo executivo</h2><p>{selected ? selected.name || selected.id : "Seleciona um projeto."}</p><dl>{["Responsável","Prazo","Prioridade","Orçamento autorizado","Autonomia"].map(t=><div key={t}><dt>{t}</dt><dd>—</dd></div>)}</dl></article><article><h2>Entregas recentes</h2><p>{missions ? `${filterMissions(missions, "completed").length} entregues` : "Sem entregas carregadas."}</p><button disabled={!missions} onClick={() => openMissionFilter("completed")}>Consultar entregas</button></article></div>
             <div><article><h2>Pipeline de execução</h2><ol className={styles.pipeline}>{stages.map((s,i)=><li key={s}><span>{i+1}</span>{s}</li>)}</ol></article><article><h2>Execução pelas IAs</h2><p>Executor e fiscalizador serão apresentados a partir do estado real da missão.</p><dl><div><dt>Executor</dt><dd>—</dd></div><div><dt>Fiscalizador</dt><dd>—</dd></div></dl></article><article><h2>Evolução do projeto</h2><p>Sem histórico de progresso disponível.</p></article></div>
-            <div><article><h2>Próximas ações</h2><p>Sem tarefas carregadas.</p></article><article><h2>Decisões pendentes</h2><p>{missions ? `${filterMissions(missions, "draft").length} por autorizar` : "Sem dados de autorizações disponíveis."}</p><button disabled={!missions} onClick={() => openMissionFilter("draft")}>Consultar autorizações</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
+            <div><article><h2>Decisões pendentes</h2><p>{missions ? `${filterMissions(missions, "draft").length} por autorizar` : "Sem dados de autorizações disponíveis."}</p><button disabled={!missions} onClick={() => openMissionFilter("draft")}>Consultar autorizações</button></article><article><h2>Indicadores do projeto</h2><p>Os indicadores serão calculados com base em evidências reais.</p></article></div>
           </div>
         </>:tab==="Missões"?missionList:<article><h2>{tab}</h2><p>Sem dados disponíveis nesta área.</p></article>}
       </>:["Missões","Autorizações","Auditoria"].includes(section)?missionList:section==="Comunicação"?<article>
