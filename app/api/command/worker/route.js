@@ -3,7 +3,7 @@ import { transition } from "../../../../lib/commandMission.mjs";
 import { missionFields, saveTransition } from "../../../../lib/commandStore.js";
 import { isCommandProject } from "../../../../lib/commandProjects.js";
 import { workerSchema } from "../../../../lib/commandWorkerSchema.js";
-import { authenticateWorker, commandWorkers, eligibleWorkers } from "../../../../lib/commandWorkers.js";
+import { activeWorkers, authenticateWorker, eligibleWorkers } from "../../../../lib/commandWorkers.js";
 
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -48,20 +48,29 @@ async function claim(db, projectId, provider, role) {
 }
 
 export async function POST(request) {
-  const workers = commandWorkers();
+  const db = getClient();
+  if (!db) return json({ error: "Base de dados indisponível." }, 503);
+  let workers;
+  try {
+    workers = await activeWorkers(db);
+  } catch {
+    return json({ error: "Execução indisponível." }, 503);
+  }
   if (!workers.length) return json({ error: "Execução indisponível." }, 503);
   const worker = authenticateWorker(workers, request.headers.get("authorization"));
   if (!worker) return json({ error: "Worker não autenticado." }, 401);
-  const parsed = workerSchema.safeParse(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  if (body?.type === "ping") {
+    await db.from("command_chaves").update({ usada_em: new Date().toISOString() }).eq("provider", worker.provider);
+    return json({ ok: true, provider: worker.provider });
+  }
+  const parsed = workerSchema.safeParse(body);
   if (!parsed.success) return json({ error: "Dados inválidos." }, 400);
   const event = parsed.data;
   if (!isCommandProject(event.project) || !worker.projects.includes(event.project)) return json({ error: "Projeto fora do âmbito autorizado." }, 403);
   if (eligibleWorkers(workers, event.project).length < 2) {
     return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
   }
-  const db = getClient();
-  if (!db) return json({ error: "Base de dados indisponível." }, 503);
-
   try {
     if (event.type === "claim") return json({ task: await claim(db, event.project, worker.provider, event.role) });
     const { data: row, error } = await db.from("command_missions")

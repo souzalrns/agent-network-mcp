@@ -74,6 +74,13 @@ plano), em vez da API da OpenAI (que tem faturação própria). Corre em
   iniciar sessão com `codex login` (escolher a conta ChatGPT).
 - `vianna-gestao` continua fora do Command (PR #35), mesmo que apareça numa credencial.
 
+### Chaves criadas no Command (forma recomendada)
+
+No Command, em **Chaves**, «Gerar chave» cria a chave no navegador do dono. Ao servidor chega só o SHA-256
+(`command_chaves`, `memory/command-chaves.sql`), e vale logo, sem nova publicação. A chave aparece uma única vez, para
+guardar no gestor de palavras-passe. Gerar outra substitui a anterior; «Revogar» desliga-a. Junta-se a
+`COMMAND_WORKERS`; para a mesma IA, vale a do Command. Qualquer worker se confirma com `{"type":"ping"}`.
+
 ### Registo dos workers num único projeto de teste
 
 Gerar o segredo e o hash na máquina do dono (o segredo nunca passa pelo chat):
