@@ -20,7 +20,7 @@ export const configurar = workers => { process.env.COMMAND_WORKERS = JSON.string
 // paragem exatamente entre dois passos de um worker, ou para simular uma falha.
 export const estado = {};
 export function reiniciar() {
-  Object.assign(estado, { missoes: [], interruptores: new Map(), acessos: 0, sessao: true, antes: null });
+  Object.assign(estado, { missoes: [], interruptores: new Map(), chaves: [], falhaChaves: false, acessos: 0, sessao: true, antes: null });
   ligar(true);
   ligar(true, "teste");
   configurar(base());
@@ -54,11 +54,13 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   const tabela = url.pathname.split("/").pop();
   const metodo = init.method ?? "GET";
+  // Ler as chaves faz parte de reconhecer a credencial; `acessos` conta só o que vem depois.
+  if (tabela === "command_chaves") return estado.falhaChaves ? Response.json({ message: "falha simulada" }, { status: 500 }) : metodo === "PATCH" ? new Response(null, { status: 204 }) : Response.json(estado.chaves ?? []);
   estado.acessos++;
   if (await estado.antes?.(metodo, tabela) === "falha") return Response.json({ message: "falha simulada" }, { status: 500 });
   const q = nome => url.searchParams.get(nome)?.replace(/^eq\./, "");
   if (tabela === "dashboard_sessoes") return Response.json(estado.sessao ? [{ expira_em: new Date(Date.now() + 60_000).toISOString() }] : []);
-  if (tabela === "projects") return Response.json(["teste", "vizinho"].includes(q("id")) ? [{ id: q("id") }] : []);
+  if (tabela === "projects") return Response.json(["teste", "vizinho", "teste-command"].includes(q("id")) ? [{ id: q("id") }] : []);
   if (tabela === "project_state") {
     if (metodo === "POST") {
       const linha = JSON.parse(init.body);

@@ -33,6 +33,7 @@ globalThis.fetch = async (input, init = {}) => {
     const id = q.get("id"); // Consulta de uma só missão: por ID e por projeto.
     return Response.json(id ? base.missoes.filter(m => id === `eq.${m.id}` && q.get("project_id") === `eq.${m.project_id}`) : base.missoes.slice(0, Number(q.get("limit"))));
   }
+  if (tabela === "command_chaves") return Response.json(base.chaves ?? []);
   if (tabela === "command_messages") return Response.json([]);
   if (tabela === "project_state") return Response.json(q.get("key") === "eq.command_links" ? [{ value: base.links }] : []);
   assert.fail(`tabela não prevista: ${tabela}`);

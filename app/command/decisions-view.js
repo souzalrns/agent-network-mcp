@@ -10,7 +10,7 @@ const feito = {
   complete: "Entrega registada.", block: "Missão rejeitada e bloqueada.",
 };
 
-export default function DecisionsToday({ preview, onProject, onChange }) {
+export default function DecisionsToday({ onProject, onChange }) {
   const [data, setData] = useState(null);
   const [falha, setFalha] = useState(null);
   const [falhaAcao, setFalhaAcao] = useState(null);
@@ -18,7 +18,6 @@ export default function DecisionsToday({ preview, onProject, onChange }) {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(null);
   useEffect(() => {
-    if (preview) return;
     const controller = new AbortController();
     pedir("/api/command/decisions", null, { signal: controller.signal }).then(r => {
       if (controller.signal.aborted) return;
@@ -26,7 +25,7 @@ export default function DecisionsToday({ preview, onProject, onChange }) {
       setFalha(r.ok ? null : r);
     });
     return () => controller.abort();
-  }, [preview, version]);
+  }, [version]);
 
   async function decide(d, input) {
     if (busy) return;
@@ -43,8 +42,7 @@ export default function DecisionsToday({ preview, onProject, onChange }) {
   }
 
   return <article className={styles.todayLead}>
-    <h2>Decisões que aguardam por ti</h2>
-    {preview ? <p>Entra para ver as missões reais de todos os projetos. A demonstração não consulta decisões privadas.</p> : <>
+    <h2>Missões das IAs para decidir</h2>
       <p>Missões por autorizar e entregas já fiscalizadas à espera do teu registo, em todos os projetos.</p>
       <button disabled={busy !== null} onClick={() => { setFalhaAcao(null); setSucesso(""); setVersion(v => v + 1); }}>Atualizar decisões</button>
       <Aviso falha={falhaAcao} />
@@ -65,6 +63,5 @@ export default function DecisionsToday({ preview, onProject, onChange }) {
         </li>)}</ul>
         {data.partial && <p>A consulta parou no limite de segurança. Trata estas e atualiza; não é uma contagem total.</p>}
       </>}
-    </>}
   </article>;
 }

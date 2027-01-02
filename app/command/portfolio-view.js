@@ -7,48 +7,27 @@ import { InventorySource, InventorySummary, Orphans } from './inventory-view.js'
 
 const outrosTipos = ['negocio', 'produto', 'infraestrutura', 'agente', 'por_classificar'];
 
-export function Today({ onPortfolio, onMissions, preview }) {
-  return <div className={styles.today}>
-    <article className={styles.todayLead}>
-      <h2>Ordem de atuação</h2>
-      <p>Trabalho preparado pelas IAs; decisões humanas só quando necessárias. Os passos abaixo são o plano registado, não uma fila de execução automática.</p>
-      <div className={styles.todayActions}>
-        <button onClick={onPortfolio}>Ver portfólio de projetos →</button>
-        <button onClick={onMissions}>{preview ? 'Ver missões de demonstração' : 'Ver missões e autorizações'}</button>
-      </div>
-      <a href={planUrl} target="_blank" rel="noreferrer">Plano operacional no GitHub</a>
-    </article>
-    <ol className={styles.workOrder} aria-label="Próximos passos por ordem">
-      {workOrder.map((step, index) => <li key={step.id}>
-        <article className={styles.workCard}>
-          <span className={styles.orderNumber}>{index + 1}</span>
-          <div>
-            <span className={styles.workScope}>{step.scope}</span>
-            <h2>{step.title}</h2>
-            <p>{step.next}</p>
-            <p><strong>Responsabilidade proposta:</strong> {step.owner}</p>
-            <a href={step.source} target="_blank" rel="noreferrer">Consultar fonte e estado</a>
-          </div>
-        </article>
-      </li>)}
-    </ol>
-    <article><h2>Pendências da rede</h2><p>Os identificadores e estados continuam no documento canónico. A vista não cria uma lista duplicada.</p><a href={pendingUrl} target="_blank" rel="noreferrer">Abrir pendências originais →</a></article>
-  </div>;
+// O plano é texto fixo, não estado: fica recolhido, para consulta.
+function Plano() {
+  return <article><details><summary>Plano operacional registado</summary>
+    <p>Texto do plano, sem ligação ao estado real. As tarefas estão em cada projeto.</p>
+    <ol>{workOrder.map(step => <li key={step.id}><strong>{step.title}</strong><p>{step.next}</p></li>)}</ol>
+    <a href={planUrl} target="_blank" rel="noreferrer">Plano no GitHub</a> · <a href={pendingUrl} target="_blank" rel="noreferrer">Pendências da rede no GitHub</a>
+  </details></article>;
 }
 
-export function Portfolio({ projects, links = {}, inventory, onReload, businessOnly, preview, catalogError, onProject, onLogin }) {
+export function Portfolio({ projects, links = {}, inventory, onReload, preview, catalogError, onProject, onLogin }) {
   const realCatalog = preview ? [] : projects ?? [];
   const dados = preview ? null : inventory?.dados;
-  const groups = portfolioGroups.filter(group => !businessOnly || group.id === 'business');
   const inventoryOf = item => dados?.itens.find(i => i.id === (item.operationalId ?? item.id));
   const others = outsidePortfolio(realCatalog);
   return <div className={styles.today}>
     <article className={styles.todayLead}>
-      <h2>{businessOnly ? 'Negócios' : 'Organização do portfólio'}</h2>
-      <p>{businessOnly ? 'A mesma vista do Portfólio, só com os negócios.' : 'Negócios, aplicações, infraestrutura e áreas de agentes, separados por tipo.'} «Próximo passo proposto» vem do plano; tarefas e bloqueios vêm do inventário. Nenhum prova que uma IA esteja a trabalhar. Os projetos privados só aparecem com sessão iniciada.</p>
+      <h2>Organização do portfólio</h2>
+      <p>Negócios, aplicações, infraestrutura e áreas de agentes, separados por tipo. «Próximo passo proposto» vem do plano; tarefas e bloqueios vêm do inventário. Nenhum prova que uma IA esteja a trabalhar. Os projetos privados só aparecem com sessão iniciada.</p>
       {!preview && <InventorySource inventory={inventory} onReload={onReload} />}
     </article>
-    {groups.map(group => <section key={group.id} className={styles.portfolioGroup} aria-label={group.title}>
+    {portfolioGroups.map(group => <section key={group.id} className={styles.portfolioGroup} aria-label={group.title}>
       <h2>{group.title}</h2>
       <div className={styles.portfolioGrid}>
         {group.items.map(item => {
@@ -77,7 +56,7 @@ export function Portfolio({ projects, links = {}, inventory, onReload, businessO
       : !dados ? <article><h2>Outros registos do catálogo</h2>
         <p>{others.length ? 'Sem o inventário não é possível separar por tipo nem mostrar tarefas.' : 'Sem outros registos.'}</p>
         <div className={styles.catalogList}>{others.map(p => <button key={p.id} onClick={() => onProject(String(p.id))}>{p.name || p.id} →</button>)}</div></article>
-      : outrosTipos.filter(tipo => !businessOnly || tipo === 'negocio').map(tipo => {
+      : outrosTipos.map(tipo => {
         const itens = others.map(p => dados.itens.find(i => i.id === String(p.id)) ?? { id: String(p.id), nome: p.name || p.id, tipo: 'por_classificar', semDados: true }).filter(i => i.tipo === tipo);
         return itens.length > 0 && <section key={tipo} className={styles.portfolioGroup} aria-label={dados.tipos[tipo]}>
           <h2>Outros registos: {dados.tipos[tipo].toLowerCase()} ({itens.length})</h2>
@@ -89,6 +68,7 @@ export function Portfolio({ projects, links = {}, inventory, onReload, businessO
           </article>)}</div>
         </section>;
       })}
-    {!businessOnly && !preview && <Orphans inventory={inventory} />}
+    {!preview && <Orphans inventory={inventory} />}
+    <Plano />
   </div>;
 }

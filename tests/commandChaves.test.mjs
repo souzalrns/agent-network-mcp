@@ -18,7 +18,7 @@ test("a chave é aleatória e o resumo é o SHA-256 que o servidor confere", asy
   assert.equal(authenticateWorker(ws, `Bearer ${resumo}`), null); // o resumo não serve para entrar
 });
 test("a chave do Command substitui a antiga da mesma IA e mantém as outras; falha da base não abre a porta", async () => {
-  process.env.COMMAND_WORKERS = JSON.stringify([{ provider: "openai", tokenSha256: h, projects: ["x"] }, { provider: "anthropic", tokenSha256: h2, projects: ["x"] }]);
+  process.env.COMMAND_WORKERS = JSON.stringify([{ provider: "openai", tokenSha256: h, projects: ["x"], roles: ["execute"] }, { provider: "anthropic", tokenSha256: h2, projects: ["x"], roles: ["review"] }]);
   const ws = await activeWorkers(db([{ provider: "openai", token_sha256: "c".repeat(64), projects: ["x"] }]));
   assert.deepEqual(ws.map(w => [w.provider, w.tokenSha256[0]]), [["anthropic", "b"], ["openai", "c"]]);
   const revogada = await activeWorkers(db([{ provider: "openai", token_sha256: "c".repeat(64), projects: ["x"], revogada_em: "2027-01-01" }]));

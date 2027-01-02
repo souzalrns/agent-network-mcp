@@ -16,11 +16,12 @@ test('referências públicas únicas, separadas por tipo, sem IDs inventados de 
   assert.equal(matchPortfolioProject(items[0],[{id:'viannalegal',name:'Real'}]).name,'Real');
   assert.equal(matchPortfolioProject(items[0],[{id:'area-juridica'}]),undefined);
 });
-test('a página inicial exibe o plano, mantém acesso às missões e protege o catálogo real', () => {
+test('a página inicial mostra o estado real, o plano fica recolhido no Portfólio e o catálogo real está protegido', () => {
   const page=readFileSync(new URL('../app/command/page.js',import.meta.url),'utf8');
   const view=readFileSync(new URL('../app/command/portfolio-view.js',import.meta.url),'utf8');
   assert.match(page,/\[section,setSection\]=useState\("Hoje"\)/);
-  assert.match(page,/<Today preview=\{preview\} onPortfolio=/);
+  assert.match(page,/<Hoje preview=\{preview\} inventory=\{inventory\}/);
+  assert.match(view,/<summary>Plano operacional registado<\/summary>/);
   assert.match(view,/const realCatalog = preview \? \[\] : projects/);
   assert.match(view,/projetos privados/);
   assert.match(page,/function openProject\(id, missionId\)/);
@@ -58,7 +59,7 @@ test('o painel antigo não conta estes projetos como agentes', () => {
 test('o ecrã Acessos junta os endereços de todos os projetos e não mostra nada sem sessão', () => {
   const page=readFileSync(new URL('../app/command/page.js',import.meta.url),'utf8');
   const view=readFileSync(new URL('../app/command/acessos-view.js',import.meta.url),'utf8');
-  assert.match(page,/const sections = \["Hoje","Acessos",/);
+  assert.match(page,/const sections = \["Hoje","Aprovações","Acessos",/);
   assert.match(page,/section === "Acessos" \? <TodosOsAcessos/);
   assert.match(view,/if \(preview\) return/);
   assert.doesNotMatch(view,/https?:\/\//);

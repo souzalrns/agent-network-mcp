@@ -19,7 +19,7 @@ const estado = id => sql(`select mission->>'status' from command_missions where 
 const browser = await chromium.launch();
 for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["computador", { width: 1280, height: 800 }]]) {
   console.log(`\n== ${nome} ${viewport.width}px`);
-  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas, command_bilhetes");
+  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas, command_bilhetes, command_chaves");
   sql(`insert into dashboard_auth values (1, '${gerarHashPassword(SENHA)}') on conflict (id) do update set password_hash = excluded.password_hash`);
   const link = nome => [{ nome, url: `https://exemplo.invalid/${encodeURIComponent(nome)}` }];
   sql(`insert into project_state (project, key, value) values ('lrnsdigital', 'command_links', '${JSON.stringify({ viannalegal: link("Site fictício"), "o-bode": [...link("Jornal fictício"), { nome: "Redação fictícia", url: "https://exemplo.invalid/redacao/entrar" }], "fora-do-catalogo": link("PRIVADO-NAO-MOSTRAR"), "app-ficticia": link("App fictícia"), "vianna-gestao": link("PRIVADO-NAO-MOSTRAR") })}')`);
@@ -39,7 +39,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
 
   await p.goto(`${B}/command`);
   await p.getByText("Consultar demonstração sem login").click();
-  await ver("A demonstração não consulta decisões privadas");
+  await ver("A demonstração não consulta dados privados");
   await foto("0-demonstracao");
   await menu("Acessos");
   await ver("Acessos protegidos", "Acessos sem sessão: protegido");
@@ -47,8 +47,21 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await botao("Entrar").first().click();
   await p.fill("#command-password", SENHA);
   await p.click("button[type=submit]");
+  // Menu enxuto e Hoje com o que é real
   await ver("Nada à tua espera.", "Hoje vazio não finge trabalho");
+  ck("menu: só áreas que funcionam", await p.getByRole("navigation", { name: "Menu principal" }).getByRole("button").allTextContents(), ["Hoje", "Aprovações", "Acessos", "Projetos", "Portfólio", "Comunicação", "Chaves"]);
+  const urgente = p.locator("article", { hasText: "Mais urgente em cada projeto" });
+  ck("Hoje: uma tarefa alta por projeto", [await urgente.getByText("Tarefa fictícia: rever o texto do ensaio").count(), await urgente.getByText("Tarefa fictícia do site").count(), await urgente.getByText("escolher o tema").count()], [1, 1, 0]);
+  ck("Hoje não decide", await p.getByRole("button", { name: /^(Aprovar|Autorizar)/ }).count(), 0);
+  await foto("1-hoje");
+  await botao("Abrir Aprovações").click();
+  await ver("Nada à tua espera.", "sem missões para decidir");
+  await menu("Chaves");
   await ver("Parada em todos os projetos", "execução desligada por omissão");
+  await p.locator("article", { has: p.getByRole("heading", { name: "Gemini", exact: true }) }).getByRole("button", { name: "Gerar chave" }).click();
+  await ver("Testada agora: o Command aceita-a.", "chave nova funciona com os papéis fixos");
+  await botao("Já guardei").click();
+  await foto("3-chaves");
 
   // Projeto: inventário, tarefas e bloqueios
   await menu("Projetos");
@@ -56,7 +69,8 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await ver("Tarefa fictícia: rever o texto do ensaio");
   await ver("Bloqueada: Resposta fictícia de terceiros");
   await ver("por confirmar", "estado comprovado por confirmar");
-  await foto("1-projeto");
+  ck("projeto: só dois separadores", await p.getByRole("navigation", { name: "Áreas do projeto" }).getByRole("button").allTextContents(), ["Visão geral", "Missões"]);
+  await foto("4-projeto");
 
   // O Bode: pendências de uma só fonte e entrada na redação fictícia com bilhete de uso único
   const catalogo = await (await p.request.get(`${B}/api/command`)).text();
@@ -87,7 +101,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   sql("alter table command_bilhetes_fora rename to command_bilhetes");
   await p.locator("select").selectOption("teste-a");
 
-  // Criar pelo ecrã; autorizar e rejeitar em Hoje
+  // Criar pelo ecrã; autorizar e rejeitar em Aprovações
   await botao("+ Nova missão").click();
   await p.fill("textarea[name=objective]", "Preparar um resumo fictício");
   await p.fill("textarea[name=criteria]", "Indicar a fonte\nIndicar a data");
@@ -96,9 +110,10 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   const id = sql("select id from command_missions limit 1");
   const recusar = inserir("Missão fictícia a rejeitar");
   await menu("Hoje");
-  await ver("2");
+  await ver("2 missões das IAs para decidir");
+  await menu("Aprovações");
   await p.locator("summary", { hasText: "Preparar um resumo fictício" }).click();
-  await foto("2-hoje-decisoes");
+  await foto("5-missoes-por-decidir");
   await botao("Autorizar e colocar na fila").first().click();
   await ver("Ainda não foi executada", "autorizar não é executar");
   ck("autorizada fica só na fila", estado(id), "queued");
@@ -122,7 +137,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   ck("worker recusado com a execução parada", (await worker("e", { type: "claim" })).s, 423);
   await menu("Projetos");
   await p.locator("select").selectOption("teste-a");
-  await botao("Execução (IA)").click();
+  await botao("Missões").click();
   await ver("Parada em todos os projetos");
   await botao("Ligar…").first().click();
   ck("sem confirmar, nada liga", sql("select count(*) from project_state where key like 'command_execucao%'"), "0");
@@ -141,28 +156,32 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   const fiscal = await worker("f", { type: "claim" });
   await worker("f", { type: "review", missionId: id, lease: fiscal.task.lease.id, conformity: true, quality: true, evidence: ["Fonte e data presentes (exemplo)"] });
   ck("validada por outro fornecedor", estado(id), "validated");
-  await menu("Hoje");
+  await menu("Aprovações");
   await p.locator("summary", { hasText: "Preparar um resumo fictício" }).click();
   await ver("Fiscalizador · fiscal-ficticio");
   await foto("4-entrega-fiscalizada");
   await botao("Abrir missão no projeto").first().click();
   await ver("Executor · executor-ficticio", "abre a missão certa no projeto");
+  ck("no projeto não se decide: encaminha", [await botao("Aprovar e registar entrega").count(), await botao("Decidir em Aprovações").count()], [0, 1]);
+  await botao("Decidir em Aprovações").click();
+  await p.locator("summary", { hasText: "Preparar um resumo fictício" }).click();
   await p.locator("details[open] textarea[name=proof]").fill("https://exemplo.invalid/prova");
   await botao("Aprovar e registar entrega").click();
   await ver("Entrega registada.");
   ck("entregue", estado(id), "completed");
-  await botao("Histórico").click();
+  await menu("Projetos");
+  await botao("Missões").click();
   await p.locator("summary", { hasText: "Preparar um resumo fictício" }).click();
+  await p.locator("details[open] summary", { hasText: "Histórico" }).click();
   await ver("painel · Entregue", "histórico atualizado");
-  await foto("5-historico");
+  await foto("6-historico");
 
   // Parar projeto e geral
-  await menu("Missões");
   await botao("Parar projeto").click();
   await ver("Parada confirmada neste projeto");
   await ver("não é interrompido", "avisa que o processo em curso não é morto");
   ck("worker recusado depois da parada", (await worker("e", { type: "claim" })).s, 423);
-  await foto("6-parada");
+  await foto("7-parada");
   for (const status of [409, 503, 403]) {
     await p.route("**/api/command/pausa", r => r.request().method() === "POST" ? r.fulfill({ status, json: { error: `Falha simulada ${status}` } }) : r.continue());
     await botao("Parar tudo").click();
@@ -182,13 +201,13 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   sql(`insert into command_missions (project_id, mission) select 'teste-a', jsonb_build_object('status','completed','objective','Missão recente '||i,'criteria',jsonb_build_array('C'),'additionalBudget',0) from generate_series(1,50) i`);
   const escolhida = p.getByRole("region", { name: "Missão escolhida" });
   const abrirDeHoje = async titulo => {
-    await menu("Hoje");
+    await menu("Aprovações");
     await botao("Atualizar decisões").click();
     const d = p.locator("details", { has: p.locator("summary", { hasText: titulo }) }).first();
     await d.locator("summary").first().click();
     await d.getByRole("button", { name: "Abrir missão no projeto" }).click();
   };
-  for (const [titulo, detalhe, acao, foto_] of [["Entrega fictícia antiga", "Texto antigo entregue", "Aprovar e registar entrega", "11-entrega-antiga"], ["Rascunho fictício antigo", "Critério antigo", "Autorizar e colocar na fila", "12-rascunho-antigo"]]) {
+  for (const [titulo, detalhe, acao, foto_] of [["Entrega fictícia antiga", "Texto antigo entregue", "Decidir em Aprovações", "11-entrega-antiga"], ["Rascunho fictício antigo", "Critério antigo", "Decidir em Aprovações", "12-rascunho-antigo"]]) {
     await abrirDeHoje(titulo);
     await escolhida.getByText(detalhe).waitFor({ timeout: 6000 }).catch(() => {});
     ck(`${titulo}: detalhe aberto e certo`, await escolhida.getByText(detalhe).isVisible());
@@ -197,13 +216,14 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
     ck(`${titulo}: lista continua marcada como parcial`, await p.getByText("Lista parcial:").count(), 1);
     await foto(foto_);
   }
-  await escolhida.getByRole("button", { name: "Autorizar e colocar na fila" }).click();
+  await escolhida.getByRole("button", { name: "Decidir em Aprovações" }).click();
+  const oAntigo = p.locator("details", { has: p.locator("summary", { hasText: "Rascunho fictício antigo" }) }).first();
+  await oAntigo.locator("summary").first().click();
+  await oAntigo.getByRole("button", { name: "Autorizar e colocar na fila" }).click();
   await ver("Missão autorizada e colocada na fila.");
-  await escolhida.locator("summary", { hasText: "Na fila" }).waitFor({ timeout: 6000 }).catch(() => {});
-  ck("depois de autorizar, a escolhida mostra o estado novo", await escolhida.locator("summary", { hasText: "Na fila" }).count(), 1);
   ck("antiga autorizada na base", estado(rascunhoAntigo), "queued");
-  // O estado muda depois de Hoje carregar: o projeto mostra a realidade
-  await menu("Hoje");
+  // O estado muda depois de Aprovações carregar: o projeto mostra a realidade
+  await menu("Aprovações");
   await botao("Atualizar decisões").click();
   const d = p.locator("details", { has: p.locator("summary", { hasText: "Entrega fictícia antiga" }) }).first();
   await d.locator("summary").first().click();
@@ -212,7 +232,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await escolhida.getByText("Mudou entretanto").waitFor({ timeout: 6000 }).catch(() => {});
   ck("estado alterado entretanto: mostra o real, sem ações antigas", [await escolhida.locator("summary", { hasText: "Bloqueada" }).count(), await escolhida.getByRole("button", { name: "Aprovar e registar entrega" }).count()], [1, 0]);
   const apagada = antiga("Rascunho fictício apagado", 28);
-  await menu("Hoje");
+  await menu("Aprovações");
   await botao("Atualizar decisões").click();
   const a = p.locator("details", { has: p.locator("summary", { hasText: "Rascunho fictício apagado" }) }).first();
   await a.locator("summary").first().click();
@@ -224,16 +244,17 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   ck("a execução continuou parada", sql("select count(*) from project_state where key='command_execucao' and value->>'ligada'='true'"), "0");
 
   // Interruptor ilegível: nunca se afirma que está parada
-  await menu("Hoje");
+  await menu("Chaves");
   sql("alter table project_state rename to project_state_fora");
   await botao("Atualizar estado").click();
   await ver("Estado por confirmar", "interruptor ilegível: por confirmar");
   ck("não afirma parada sem a ter lido", await p.getByText("Parada em todos os projetos").count(), 0);
   sql("alter table project_state_fora rename to project_state");
-  await menu("Missões");
+  await menu("Projetos");
 
   // Projeto sem nada
   await p.locator("select").selectOption("teste-b");
+  await botao("Missões").click();
   await ver("Sem registos nesta vista.", "projeto vazio");
 
   // Acessos: um botão por endereço registado, agrupados como em Projetos
@@ -247,7 +268,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   ck("Acessos: a redação entra direto", await daLista.locator("h1").textContent(), "Entrada fictícia aceite");
   await daLista.close();
 
-  // Portfólio e Negócios
+  // Portfólio
   await menu("Portfólio");
   await ver("Tarefa fictícia do site");
   await ver("Pendências sem projeto associado (1)");
@@ -258,11 +279,6 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   }
   ck("a aplicação mostra a tarefa do inventário", await p.getByRole("region", { name: "Aplicações independentes" }).getByText("Tarefa fictícia da aplicação").count(), 1);
   await foto("8-portfolio");
-  await menu("Negócios");
-  await ver("só com os negócios");
-  ck("Negócios não repete as áreas de agentes", await p.getByText("Outros registos: área de agentes").count(), 0);
-  ck("Negócios: O Bode aparece, a aplicação não", [await p.getByRole("heading", { name: "O Bode", exact: true }).count(), await p.getByRole("heading", { name: "Aplicação fictícia", exact: true }).count()], [1, 0]);
-  await foto("9-negocios");
   await p.route("**/api/command/inventory", async r => { const x = await r.fetch(); const j = await x.json(); await r.fulfill({ json: { ...j, completo: false, completoPorFonte: { projects: true, pendencias_negocio: false } } }); });
   await botao("Atualizar inventário").click();
   await ver("Dados parciais.");
@@ -285,7 +301,7 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   fs.rmSync(FALHA_GITHUB);
 
   // Sessão terminada a meio
-  await menu("Hoje");
+  await menu("Aprovações");
   await botao("Atualizar decisões").waitFor();
   sql("truncate dashboard_sessoes");
   await botao("Atualizar decisões").click();

@@ -15,7 +15,7 @@ function reserva(mission) {
   return mission.lease.expiresAt > Date.now() ? `Reservada por uma IA até ${fim}.` : `A reserva expirou em ${fim}. Sem prova de trabalho em curso; será retomada na próxima consulta de um worker.`;
 }
 
-export function MissionDetails({ mission, truncated, openHistory }) {
+export function MissionDetails({ mission, truncated }) {
   const { review } = mission;
   return <>
     <h3>Critérios de aceitação</h3>
@@ -23,7 +23,7 @@ export function MissionDetails({ mission, truncated, openHistory }) {
     {mission.executor && <p>Executor · {mission.executor}</p>}
     {reserva(mission) && <p>{reserva(mission)}</p>}
     {mission.artifact && <><h3>Entrega</h3><p>{mission.artifact}{truncated && "…"}</p>
-      {truncated && <p><strong>Texto cortado.</strong> Abre a missão no projeto para ler a entrega completa antes de decidir.</p>}</>}
+      {truncated && <p><strong>Texto cortado.</strong> Abre a missão no projeto para ler a entrega completa e volta aqui para decidir.</p>}</>}
     {review && <>
       <h3>Fiscalização</h3>
       <p>Fiscalizador · {review.provider}</p>
@@ -32,7 +32,7 @@ export function MissionDetails({ mission, truncated, openHistory }) {
     </>}
     {mission.proof && <p>Prova de entrega · {mission.proof}</p>}
     {mission.reason && <p>Motivo · {mission.reason}</p>}
-    {mission.history?.length > 0 && <details open={openHistory}><summary>Histórico</summary><ul>
+    {mission.history?.length > 0 && <details><summary>Histórico</summary><ul>
       {mission.history.map((item, index) => <li key={index}>
         <time dateTime={item.at}>{quando(item.at)}</time> · {item.actor === "dashboard" ? "painel" : item.actor} · {statusLabels[item.status]}
       </li>)}
@@ -47,9 +47,11 @@ const textos = {
 
 // As únicas ações humanas que o servidor aceita: autorizar, registar entrega e bloquear.
 // Fiscalizar não está aqui: é sempre de um fornecedor diferente do executor.
-export function MissionActions({ id, revision, mission, available, busy, onWrite }) {
+export function MissionActions({ id, revision, mission, available, busy, onWrite, onDecidir }) {
   const [ultima, setUltima] = useState("");
   const { status } = mission;
+  // Fora de «Aprovações» não se decide: encaminha-se para lá.
+  if (onDecidir && ["draft", "validated"].includes(status)) return <div className={styles.acoes}><p>{status === "draft" ? "À espera da tua autorização." : "Entrega à espera do teu registo."}</p><button onClick={onDecidir}>Decidir em Aprovações</button></div>;
   if (["blocked", "completed"].includes(status)) return null;
   const [rejeitar, aviso] = textos[status] ?? ["Bloquear missão", "Bloquear é definitivo. Um processo de IA já em curso não é interrompido, mas a entrega dele é recusada."];
   const enviar = (type, extra) => { setUltima(type); return onWrite({ type, missionId: id, revision, ...extra }); };
