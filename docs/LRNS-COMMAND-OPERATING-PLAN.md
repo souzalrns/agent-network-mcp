@@ -27,6 +27,7 @@ As pendências mantêm os códigos originais e a fonte autorizada. O Command lê
 
 ## Contrato de continuidade
 - PRs pequenos, linkados à auditoria e aos IDs existentes, com teste, build, prova e risco restante. Não assinalar conclusão apenas porque código ou uma tela existem.
+- **Pedidos de aprovação ao Luiz vão à secção «Aprovações» do Command** ([como fazer](ops/APROVACOES-COMMAND.md)). O GitHub serve para as IAs se coordenarem; ele não acompanha por lá.
 - Registar no GitHub as tarefas que a próxima IA deve retomar. Uma atribuição em PR não significa que a outra IA foi executada. Até existir mecanismo comprovado de despacho, não afirmar que Claude/GPT estão a trabalhar automaticamente.
 - A revisão de segurança privada R2/R3 está em `pendencias_negocio`, descrita na auditoria #42. Nunca copiar o detalhe ou segredos para o repo público. Se indisponível neste ambiente, atribuir ao Claude com acesso; exigir prova sem dados sensíveis.
 - Cronograma baseado em gates verificáveis, não em esperas artificiais de 4 semanas/90 dias. O piloto pode avançar em paralelo quando não dependa de componente insegura; nenhuma atividade comercial é automatizada sem aprovação adequada.
