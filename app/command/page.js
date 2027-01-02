@@ -8,11 +8,12 @@ import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import RedacaoOBode from "./o-bode.js";
 import Chaves from "./chaves.js";
+import Aprovacoes, { AvisoAprovacoes } from "./aprovacoes.js";
 import Pendencias from "./pendencias.js";
 import TodosOsAcessos from "./acessos-view.js";
 import { previewCatalog, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
-const sections = ["Hoje","Acessos","Chaves","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
+const sections = ["Hoje","Acessos","Aprovações","Chaves","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
 const stages = ["Planeamento","Execução","Revisão independente","Correções","Validação final","Entrega"];
 const statusLabels = {
@@ -138,7 +139,7 @@ export default function Command() {
     else setWriteError("Não foi possível terminar a sessão. Tente novamente.");
   }
 
-  const isOverview = section === "Hoje" || section === "Acessos" || section === "Chaves" || section === "Portfólio" || section === "Negócios";
+  const isOverview = section === "Hoje" || section === "Aprovações" || section === "Acessos" || section === "Chaves" || section === "Portfólio" || section === "Negócios";
   function openProject(id) {
     setMissionFilter(null);
     setTab("Visão geral");
@@ -240,7 +241,9 @@ export default function Command() {
           <button disabled={saving}>Guardar rascunho</button>
         </form>
       </article>}
+      {section === "Hoje" && <AvisoAprovacoes preview={preview} onAbrir={() => setSection("Aprovações")} />}
       {section === "Hoje" ? <Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} />
+        : section === "Aprovações" ? <Aprovacoes preview={preview} onLogin={() => setShowLogin(true)} />
         : section === "Acessos" ? <TodosOsAcessos projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onLogin={() => setShowLogin(true)} />
         : section === "Chaves" ? <Chaves preview={preview} onLogin={() => setShowLogin(true)} />
         : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />

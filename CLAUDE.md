@@ -48,6 +48,7 @@ Após adicionar/renomear agentes em `lib/agents.js`, regenerar o catálogo.
 - Novos agentes: alinhar com onboarding (ex.: linha em `projects` quando aplicável).
 - Custo: preferir Gemini Flash Lite / caminhos já desenhados para tier gratuito quando possível.
 - Não reativar workflows GitHub Actions que consumam minutos em repos privados sem decisão explícita.
+- Tudo o que precise da aprovação do Luiz vai à secção «Aprovações» do Command, não só ao GitHub (regra do maestro, 2027-01-02): `docs/ops/APROVACOES-COMMAND.md`.
 - Alterações ao router e tools MCP: verificar impacto no Claude.ai connector.
 
 ## Decisões e opções (regra do maestro, 2026-10-07)
