@@ -75,3 +75,7 @@ npm run dev
 ---
 
 Feito por Luiz Souza • [GitHub](https://github.com/souzalrns) • [Portfólio](https://github.com/souzalrns/network-agents-setup/blob/main/docs/PORTFOLIO.md) • Licença [MIT](./LICENSE)
+
+## LRNS Command — continuidade
+
+- [Contrato de direção, seis telas, custos e integração](docs/LRNS-COMMAND-WORKSPACE.md).
