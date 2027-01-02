@@ -16,14 +16,15 @@ test('referências públicas únicas, separadas por tipo, sem IDs inventados de 
   assert.equal(matchPortfolioProject(items[0],[{id:'viannalegal',name:'Real'}]).name,'Real');
   assert.equal(matchPortfolioProject(items[0],[{id:'area-juridica'}]),undefined);
 });
-test('a página inicial exibe o plano, mantém acesso às missões e protege o catálogo real', () => {
+test('a página inicial mostra o estado real, o plano fica recolhido no Portfólio e o catálogo real está protegido', () => {
   const page=readFileSync(new URL('../app/command/page.js',import.meta.url),'utf8');
   const view=readFileSync(new URL('../app/command/portfolio-view.js',import.meta.url),'utf8');
   assert.match(page,/\[section,setSection\]=useState\("Hoje"\)/);
-  assert.match(page,/<Today preview=\{preview\} onPortfolio=/);
+  assert.match(page,/<Hoje preview=\{preview\} inventory=\{inventory\}/);
+  assert.match(view,/<summary>Plano operacional registado<\/summary>/);
   assert.match(view,/const realCatalog = preview \? \[\] : projects/);
   assert.match(view,/projetos privados/);
-  assert.match(page,/function openProject\(id\)/);
+  assert.match(page,/function openProject\(id, missionId\)/);
 });
 
 test('login do PWA usa a sessão autenticada existente e demonstração é opcional', () => {
@@ -58,7 +59,7 @@ test('o painel antigo não conta estes projetos como agentes', () => {
 test('o ecrã Acessos junta os endereços de todos os projetos e não mostra nada sem sessão', () => {
   const page=readFileSync(new URL('../app/command/page.js',import.meta.url),'utf8');
   const view=readFileSync(new URL('../app/command/acessos-view.js',import.meta.url),'utf8');
-  assert.match(page,/const sections = \["Hoje","Acessos",/);
+  assert.match(page,/const sections = \["Hoje","Aprovações","Acessos",/);
   assert.match(page,/section === "Acessos" \? <TodosOsAcessos/);
   assert.match(view,/if \(preview\) return/);
   assert.doesNotMatch(view,/https?:\/\//);
@@ -72,4 +73,14 @@ test('aplicações da base de dados ficam em Aplicações independentes e fora d
   assert.equal(isApp('apps-produto'),false);
   for (const f of ['route.js','grafo/route.js','agentes/route.js','cockpit/route.js'])
     assert.match(readFileSync(new URL('../app/api/dashboard/'+f,import.meta.url),'utf8'),/\.not\("id", "like", filtroApps\)/);
+});
+test('no Portfólio cada projeto tem um só cartão: nem repetido nem perdido', async () => {
+  const { outsidePortfolio } = await import('../app/command/portfolio.mjs');
+  const { isApp } = await import('../lib/commandProjects.js');
+  const projects = ['viannalegal','o-bode','estoque','command','app-exemplo','apps-produto','mesaflow'].map(id=>({id}));
+  const comCartao = [...portfolioGroups.flatMap(g=>g.items).map(i=>matchPortfolioProject(i,projects)).filter(Boolean), ...projects.filter(p=>isApp(p.id))];
+  assert.deepEqual([...comCartao, ...outsidePortfolio(projects)].map(p=>p.id).sort(), projects.map(p=>p.id).sort());
+  assert.deepEqual(outsidePortfolio(projects).map(p=>p.id), ['apps-produto','mesaflow']);
+  // A vista tem de usar esta mesma regra, e não uma lista própria.
+  assert.match(readFileSync(new URL('../app/command/portfolio-view.js',import.meta.url),'utf8'),/const others = outsidePortfolio\(realCatalog\);/);
 });

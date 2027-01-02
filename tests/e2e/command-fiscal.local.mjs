@@ -1,7 +1,7 @@
 // Teste local contra PostgREST real (não corre no `npm test`).
 // Preparação: Postgres local com memory/command.sql aplicado e `alter role service_role bypassrls`;
 // PostgREST (jwt-secret de teste, role service_role); proxy que mapeia /rest/v1 para a raiz do PostgREST;
-// `next start -p 3111` com SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e COMMAND_WORKERS (openai + anthropic)
+// `next start -p 3111` com SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e COMMAND_WORKERS (openai com roles ["review"] + anthropic com roles ["execute"])
 // para o projeto "teste-local". Ficheiros /tmp/svc.jwt, /tmp/t_openai e /tmp/t_exec com o JWT e os segredos.
 // O `codex` é um executável falso em /tmp/fakebin (não chama IA nenhuma); a resposta vem de /tmp/fake_reply.json.
 import fs from "node:fs";

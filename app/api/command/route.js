@@ -2,11 +2,12 @@ import { z } from "zod";
 import { getClient } from "../../../lib/memory.js";
 import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
-import { carregarLinks } from "../../../lib/commandLinks.mjs";
+import { carregarLinks, linksVisiveis } from "../../../lib/commandLinks.mjs";
 import { isCommandProject } from "../../../lib/commandProjects.js";
-import { activeWorkers, eligibleWorkers } from "../../../lib/commandWorkers.js";
+import { activeWorkers, projectReady } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
+const LIMITE = 50;
 const projectId = z.string().trim().min(1).max(200);
 const missionAction = { project: projectId, missionId: z.string().uuid(), revision: z.number().int().nonnegative() };
 const command = z.discriminatedUnion("type", [
@@ -50,35 +51,45 @@ export async function GET(request) {
   if (db instanceof Response) return db;
 
   try {
-    const project = new URL(request.url).searchParams.get("project");
+    const query = new URL(request.url).searchParams;
+    const project = query.get("project"), missionId = query.get("mission");
     if (project === null) {
       const [{ data, error }, links] = await Promise.all([
         db.from("projects").select("id, name, status").order("name").order("id"), carregarLinks(db),
       ]);
-      return error ? unavailable() : json({ projects: data.filter(project => isCommandProject(project.id)), links });
+      if (error) return unavailable();
+      const projects = data.filter(project => isCommandProject(project.id));
+      return json({ projects, links: linksVisiveis(links, projects) });
     }
 
     if (!projectId.safeParse(project).success) return json({ error: "Projeto inválido." }, 400);
+    if (missionId !== null && !missionAction.missionId.safeParse(missionId).success) return json({ error: "Missão inválida." }, 400);
     if (!isCommandProject(project)) return json({ error: "Projeto fora do âmbito do Command." }, 403);
     const { data: exists, error } = await db.from("projects").select("id").eq("id", project).maybeSingle();
     if (error) return unavailable();
     if (!exists) return json({ error: "Projeto inexistente." }, 404);
 
-    const [missions, messages, pending] = await Promise.all([
+    // Uma só missão, por ID: o painel abre assim as que já não cabem nas mais recentes.
+    if (missionId !== null) {
+      const { data: row, error: readError } = await db.from("command_missions").select(missionFields)
+        .eq("id", missionId).eq("project_id", project).maybeSingle();
+      if (readError) return unavailable();
+      return row ? json({ mission: missionView(row) }) : json({ error: "Missão inexistente neste projeto." }, 404);
+    }
+
+    const [missions, messages] = await Promise.all([
       db.from("command_missions").select(missionFields)
-        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(LIMITE + 1),
       db.from("command_messages").select("id, body, created_at")
-        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
-      db.from("pendencias_negocio").select("id, titulo, detalhe, tipo, prioridade, status")
-        .eq("area_slug", project).order("created_at").order("id").limit(200),
+        .eq("project_id", project).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(LIMITE + 1),
     ]);
     if (missions.error || messages.error) return unavailable();
     return json({
-      missions: missions.data.map(missionView),
-      messages: messages.data,
-      // null = não foi possível ler: o ecrã diz isso, em vez de «nada em falta»
-      pending: pending.error ? null : pending.data,
-      executionAvailable: eligibleWorkers(await activeWorkers(db), project).length >= 2,
+      missions: missions.data.slice(0, LIMITE).map(missionView),
+      messages: messages.data.slice(0, LIMITE),
+      // Há mais do que as mostradas: as contagens do painel só valem para estas.
+      partial: { missions: missions.data.length > LIMITE, messages: messages.data.length > LIMITE },
+      executionAvailable: projectReady(await activeWorkers(db), project),
     });
   } catch {
     return unavailable();
@@ -118,8 +129,8 @@ export async function POST(request) {
     }
 
     if (type !== "message") {
-      if (type === "queue" && eligibleWorkers(await activeWorkers(db), project).length < 2) {
-        return json({ error: "O projeto requer dois fornecedores autorizados." }, 503);
+      if (type === "queue" && !projectReady(await activeWorkers(db), project)) {
+        return json({ error: "O projeto requer um executor e um fiscalizador de fornecedores diferentes." }, 503);
       }
       const { data: row, error: readError } = await db.from("command_missions")
         .select(missionFields).eq("id", input.data.missionId).eq("project_id", project).maybeSingle();

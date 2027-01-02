@@ -39,9 +39,14 @@ export function matchPortfolioProject(item, projects = []) {
   return item.operationalId ? projects.find(project => String(project.id) === item.operationalId) : undefined;
 }
 
+// O que não tem cartão próprio no Portfólio. As aplicações «app-…» já aparecem em «Aplicações independentes».
+export function outsidePortfolio(projects = []) {
+  const comCartao = new Set(portfolioGroups.flatMap(group => group.items.map(item => item.operationalId)));
+  return projects.filter(project => !comCartao.has(String(project.id)) && !isApp(project.id));
+}
+
 // Lista de «Projetos»: primeiro os do portfólio, pelos mesmos grupos; depois o resto do catálogo.
 export function groupProjects(projects = []) {
-  const usados = new Set();
   const grupos = portfolioGroups.map(group => ({
     title: group.title,
     projects: [
@@ -49,7 +54,6 @@ export function groupProjects(projects = []) {
       ...(group.id === 'products' ? projects.filter(project => isApp(project.id)) : []),
     ],
   }));
-  for (const grupo of grupos) for (const project of grupo.projects) usados.add(project.id);
-  grupos.push({ title: 'Outros negócios e áreas', projects: projects.filter(project => !usados.has(project.id)) });
+  grupos.push({ title: 'Outros negócios e áreas', projects: outsidePortfolio(projects) });
   return grupos.filter(grupo => grupo.projects.length);
 }
