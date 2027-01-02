@@ -10,6 +10,7 @@ import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import RedacaoOBode from "./o-bode.js";
 import Chaves from "./chaves.js";
+import Aprovacoes from "./aprovacoes.js";
 import Hoje from "./hoje.js";
 import TodosOsAcessos from "./acessos-view.js";
 import Aviso from "./aviso.js";
@@ -255,7 +256,7 @@ export default function Command() {
         </form>
       </article>}
       {section === "Hoje" ? <Hoje preview={preview} inventory={inventory} onReload={reloadInventory} onAprovacoes={() => abrir("Aprovações")} onProject={openProject} />
-        : section === "Aprovações" ? preview ? <article><h2>Aprovações protegidas</h2><p>Entra para veres e decidires.</p><button onClick={() => setShowLogin(true)}>Entrar</button></article> : <div className={styles.today}><DecisionsToday onProject={openProject} onChange={reloadWorkspace} /></div>
+        : section === "Aprovações" ? <div className={styles.today}><Aprovacoes preview={preview} onLogin={() => setShowLogin(true)} />{!preview && <DecisionsToday onProject={openProject} onChange={reloadWorkspace} />}</div>
         : section === "Acessos" ? <TodosOsAcessos projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onLogin={() => setShowLogin(true)} />
         : section === "Portfólio" ? <Portfolio projects={catalog.projects} links={catalog.links} inventory={inventory} onReload={reloadInventory} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
         : section === "Chaves" ? <div className={styles.today}><Chaves preview={preview} onLogin={() => setShowLogin(true)} /><ExecutionControl preview={preview} /></div>

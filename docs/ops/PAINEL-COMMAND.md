@@ -2,14 +2,14 @@
 
 O menu só tem o que funciona (decisão do Luiz, 02/01/2027): Hoje, Aprovações, Acessos, Projetos, Portfólio, Comunicação e Chaves. Saíram Direção, Gabinete, Equipas (IA), Conhecimento, Recursos e custos, e os separadores vazios de cada projeto. Negócios, Missões, Autorizações e Auditoria repetiam outros ecrãs e foram absorvidos. Uma área nova só entra no menu quando mostrar dados reais.
 
-**Um só lugar para decidir:** «Aprovações» tem as missões das IAs para autorizar ou registar. As peças de conteúdo entram no mesmo ecrã com o PR #60. «Hoje» conta-as; no projeto, um botão leva a «Aprovações».
+**Um só lugar para decidir:** «Aprovações» tem as peças para aprovar e as missões das IAs para autorizar ou registar. «Hoje» conta-as; no projeto, um botão leva a «Aprovações».
 
 ## O que cada ecrã mostra
 
 | Ecrã | Fonte | Regras |
 |---|---|---|
 | Hoje | `/api/command/decisions`, `/api/command/inventory` | Quantas decisões esperam e a tarefa de prioridade alta de cada projeto. Não decide nada |
-| Aprovações | `/api/command/decisions` | Missões por autorizar e entregas validadas por registar. Autorizar só coloca na fila |
+| Aprovações | `/api/command/aprovacoes`, `/api/command/decisions` | Peças: aprovar não publica (ver `APROVACOES-COMMAND.md`). Missões: Missões por autorizar e entregas validadas por registar. Autorizar só coloca na fila |
 | Acessos | `/api/command` (`links`) | Um botão por endereço registado, agrupado como em Projetos. Só com sessão. O servidor só envia endereços de projetos que estão no catálogo visível |
 | Portfólio | `/api/command/inventory` (contrato v2) | O plano fica recolhido no fim. As aplicações `app-…` da base de dados têm cartão em «Aplicações independentes» e não se repetem em «Outros registos». Fonte parcial ou indisponível fica escrita no ecrã |
 | Projetos | Inventário e `/api/command?project=` | Próxima ação, tarefas, bloqueios, missões, execução, resultados e histórico |
@@ -53,7 +53,7 @@ Integrar na `main` publica em produção. Só com autorização expressa do Luiz
 **O que só se confirma em produção:** o valor de `COMMAND_WORKERS`, o estado real dos interruptores, o deploy de regresso e a entrada na redação verdadeira.
 
 ## Ensaio local
-Postgres 16 em `/tmp`, porta 5544, com `tests/e2e/painel-integracao.local.sql`, `memory/command.sql`, `memory/dashboard-acesso.sql`, `memory/command-bilhetes.sql` e `memory/command-chaves.sql`, por esta ordem, e `grant select, insert, update, delete on all tables in schema public to service_role`. PostgREST com um segredo de teste, atrás de um proxy que retira `/rest/v1`. Uma redação fictícia: `node tests/e2e/redacao-falsa.mjs` (porta 3300). Depois `next build` e `next start -p 3200`, ambos com `EDITORIAL_URL=http://localhost:3300` (entra na política de segurança durante a compilação), e o segundo também com:
+Postgres 16 em `/tmp`, porta 5544, com `tests/e2e/painel-integracao.local.sql`, `memory/command.sql`, `memory/dashboard-acesso.sql`, `memory/command-bilhetes.sql`, `memory/command-chaves.sql` e `memory/command-aprovacoes.sql`, por esta ordem, e `grant select, insert, update, delete on all tables in schema public to service_role`. PostgREST com um segredo de teste, atrás de um proxy que retira `/rest/v1`. Uma redação fictícia: `node tests/e2e/redacao-falsa.mjs` (porta 3300). Depois `next build` e `next start -p 3200`, ambos com `EDITORIAL_URL=http://localhost:3300` (entra na política de segurança durante a compilação), e o segundo também com:
 
 - `SUPABASE_URL` (o proxy) e `SUPABASE_SERVICE_ROLE_KEY` (JWT de teste com `role: service_role`);
 - `COMMAND_WORKERS` com `executor-ficticio` (`execute`, segredo: 40 vezes `e`) e `fiscal-ficticio` (`review`, segredo: 40 vezes `f`), nos projetos `teste-a` e `teste-b`;

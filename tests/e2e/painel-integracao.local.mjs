@@ -19,8 +19,9 @@ const estado = id => sql(`select mission->>'status' from command_missions where 
 const browser = await chromium.launch();
 for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["computador", { width: 1280, height: 800 }]]) {
   console.log(`\n== ${nome} ${viewport.width}px`);
-  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas, command_bilhetes, command_chaves");
+  sql("truncate command_missions, command_messages, project_state, dashboard_sessoes, dashboard_tentativas, command_bilhetes, command_chaves, command_aprovacoes");
   sql(`insert into dashboard_auth values (1, '${gerarHashPassword(SENHA)}') on conflict (id) do update set password_hash = excluded.password_hash`);
+  sql(`insert into command_aprovacoes (id, project_id, grupo, titulo, onde, texto, falta, por_conferir) values ('peca-a','viannalegal','Campanha fictícia','Peça fictícia A','Rede fictícia','Texto fictício da peça A','{"Aprovação de outra pessoa"}',null),('peca-b','viannalegal','Campanha fictícia','Peça fictícia B','Rede fictícia','Texto fictício da peça B','{}','Falta a fonte')`);
   const link = nome => [{ nome, url: `https://exemplo.invalid/${encodeURIComponent(nome)}` }];
   sql(`insert into project_state (project, key, value) values ('lrnsdigital', 'command_links', '${JSON.stringify({ viannalegal: link("Site fictício"), "o-bode": [...link("Jornal fictício"), { nome: "Redação fictícia", url: "https://exemplo.invalid/redacao/entrar" }], "fora-do-catalogo": link("PRIVADO-NAO-MOSTRAR"), "app-ficticia": link("App fictícia"), "vianna-gestao": link("PRIVADO-NAO-MOSTRAR") })}')`);
   fs.rmSync(FALHA_GITHUB, { force: true });
@@ -48,14 +49,22 @@ for (const [nome, viewport] of [["telemovel", { width: 390, height: 844 }], ["co
   await p.fill("#command-password", SENHA);
   await p.click("button[type=submit]");
   // Menu enxuto e Hoje com o que é real
-  await ver("Nada à tua espera.", "Hoje vazio não finge trabalho");
+  await ver("1 peça para aprovar", "Hoje conta a peça pronta e ignora a que está em conferência");
   ck("menu: só áreas que funcionam", await p.getByRole("navigation", { name: "Menu principal" }).getByRole("button").allTextContents(), ["Hoje", "Aprovações", "Acessos", "Projetos", "Portfólio", "Comunicação", "Chaves"]);
   const urgente = p.locator("article", { hasText: "Mais urgente em cada projeto" });
   ck("Hoje: uma tarefa alta por projeto", [await urgente.getByText("Tarefa fictícia: rever o texto do ensaio").count(), await urgente.getByText("Tarefa fictícia do site").count(), await urgente.getByText("escolher o tema").count()], [1, 1, 0]);
   ck("Hoje não decide", await p.getByRole("button", { name: /^(Aprovar|Autorizar)/ }).count(), 0);
   await foto("1-hoje");
-  await botao("Abrir Aprovações").click();
+  await botao("Ver e decidir").click();
+  await ver("Texto fictício da peça A");
   await ver("Nada à tua espera.", "sem missões para decidir");
+  ck("só a peça pronta tem botão", await botao("Aprovar").count(), 1);
+  await foto("2-aprovacoes");
+  await botao("Aprovar").click();
+  await ver("decisão guardada. Nada foi publicado.");
+  ck("peça aprovada na base", sql("select decisao from command_aprovacoes where id='peca-a'"), "aprovada");
+  await menu("Hoje");
+  await ver("Nada à tua espera.", "Hoje vazio não finge trabalho");
   await menu("Chaves");
   await ver("Parada em todos os projetos", "execução desligada por omissão");
   await p.locator("article", { has: p.getByRole("heading", { name: "Gemini", exact: true }) }).getByRole("button", { name: "Gerar chave" }).click();

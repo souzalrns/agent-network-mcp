@@ -13,7 +13,7 @@ test("o menu não tem áreas vazias nem repetidas", () => {
 });
 test("só se decide em Aprovações: no projeto a missão encaminha para lá", () => {
   const page = ler("page.js");
-  assert.match(page, /section === "Aprovações" \? [^\n]*<DecisionsToday /);
+  assert.match(page, /section === "Aprovações" \? <div[^>]*><Aprovacoes [^\n]*<DecisionsToday /);
   assert.equal(page.match(/<DecisionsToday/g).length, 1);
   assert.match(page, /<MissionActions [^\n]*onDecidir=/);
   assert.doesNotMatch(ler("hoje.js"), /method: "POST"|<MissionActions/);

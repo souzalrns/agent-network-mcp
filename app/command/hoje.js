@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { porDecidir } from "../../lib/commandAprovacoes.mjs";
 import Aviso from "./aviso.js";
 import { pedir } from "./pedido.mjs";
 import { urgentes } from "./urgente.mjs";
@@ -9,24 +10,30 @@ const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /** O que espera pelo dono. Só conta e encaminha: decide-se num único sítio, «Aprovações». */
 function EsperaPorTi({ onAprovacoes }) {
+  const [pecas, setPecas] = useState(null);
   const [missoes, setMissoes] = useState(null);
   const [versao, setVersao] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    pedir("/api/command/decisions", null, { signal: controller.signal }).then(r => { if (!controller.signal.aborted) setMissoes(r); });
+    const ler = (url, guardar) => pedir(url, null, { signal: controller.signal }).then(r => { if (!controller.signal.aborted) guardar(r); });
+    ler("/api/command/aprovacoes", setPecas);
+    ler("/api/command/decisions", setMissoes);
     return () => controller.abort();
   }, [versao]);
-  const dados = missoes?.ok ? missoes.dados : null;
-  const n = dados?.decisions.length ?? 0;
+  const falha = [pecas, missoes].find(r => r && !r.ok);
+  const nPecas = pecas?.ok ? porDecidir(pecas.dados.aprovacoes).length : 0;
+  const nMissoes = missoes?.ok ? missoes.dados.decisions.length : 0;
+  const lido = pecas?.ok && missoes?.ok;
   return <article className={styles.todayLead}>
     <h2>À espera da tua decisão</h2>
-    {!missoes && <p role="status">A carregar…</p>}
-    <Aviso falha={missoes && !missoes.ok ? missoes : null} />
-    {n > 0 && <p><strong>{conta(n, "missão das IAs para decidir", "missões das IAs para decidir")}{dados.partial && " (lista parcial)"}</strong></p>}
-    {dados && !n && <p>{dados.partial ? "Nada visível; a lista está incompleta." : "Nada à tua espera."}</p>}
+    {falha && <Aviso falha={{ ...falha, erro: `Não foi possível ler tudo. ${falha.erro}` }} />}
+    {!pecas || !missoes ? <p role="status">A carregar…</p> : null}
+    {nPecas > 0 && <p><strong>{conta(nPecas, "peça para aprovar", "peças para aprovar")}</strong></p>}
+    {nMissoes > 0 && <p><strong>{conta(nMissoes, "missão das IAs para decidir", "missões das IAs para decidir")}{missoes.dados.partial && " (lista parcial)"}</strong></p>}
+    {lido && !nPecas && !nMissoes && <p>{missoes.dados.partial ? "Nada visível; a lista está incompleta." : "Nada à tua espera."}</p>}
     <div className={styles.todayActions}>
-      <button onClick={onAprovacoes}>{n ? "Ver e decidir" : "Abrir Aprovações"}</button>
-      <button onClick={() => { setMissoes(null); setVersao(v => v + 1); }}>Atualizar</button>
+      <button onClick={onAprovacoes}>{nPecas + nMissoes ? "Ver e decidir" : "Abrir Aprovações"}</button>
+      <button onClick={() => { setPecas(null); setMissoes(null); setVersao(v => v + 1); }}>Atualizar</button>
     </div>
   </article>;
 }
