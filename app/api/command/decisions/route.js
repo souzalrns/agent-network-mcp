@@ -1,6 +1,6 @@
 import { getClient } from "../../../../lib/memory.js";
 import { lerTudo } from "../../../../lib/commandInventory.mjs";
-import { commandWorkers, projectReady } from "../../../../lib/commandWorkers.js";
+import { activeWorkers, projectReady } from "../../../../lib/commandWorkers.js";
 import { sessaoValida } from "../../dashboard/_lib/session.js";
 import { decisionList, DECISION_LIMIT, DECISION_STATES } from "../../../../lib/commandDecisions.mjs";
 
@@ -19,7 +19,7 @@ export async function GET(request) {
     ]);
     if (missions.error) throw new Error("Dados indisponíveis");
     // A mesma regra que o servidor aplica ao autorizar: executor e fiscalizador distintos.
-    const workers = commandWorkers();
+    const workers = await activeWorkers(db);
     const result = decisionList(missions.data, projects.linhas, id => projectReady(workers, id));
     return json({ ...result, partial: result.partial || !projects.completo });
   } catch {

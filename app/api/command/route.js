@@ -4,7 +4,7 @@ import { transition } from "../../../lib/commandMission.mjs";
 import { missionFields, missionView, saveTransition } from "../../../lib/commandStore.js";
 import { carregarLinks, linksVisiveis } from "../../../lib/commandLinks.mjs";
 import { isCommandProject } from "../../../lib/commandProjects.js";
-import { commandWorkers, projectReady } from "../../../lib/commandWorkers.js";
+import { activeWorkers, projectReady } from "../../../lib/commandWorkers.js";
 import { sessaoValida } from "../dashboard/_lib/session.js";
 
 const LIMITE = 50;
@@ -89,7 +89,7 @@ export async function GET(request) {
       messages: messages.data.slice(0, LIMITE),
       // Há mais do que as mostradas: as contagens do painel só valem para estas.
       partial: { missions: missions.data.length > LIMITE, messages: messages.data.length > LIMITE },
-      executionAvailable: projectReady(commandWorkers(), project),
+      executionAvailable: projectReady(await activeWorkers(db), project),
     });
   } catch {
     return unavailable();
@@ -129,7 +129,7 @@ export async function POST(request) {
     }
 
     if (type !== "message") {
-      if (type === "queue" && !projectReady(commandWorkers(), project)) {
+      if (type === "queue" && !projectReady(await activeWorkers(db), project)) {
         return json({ error: "O projeto requer um executor e um fiscalizador de fornecedores diferentes." }, 503);
       }
       const { data: row, error: readError } = await db.from("command_missions")

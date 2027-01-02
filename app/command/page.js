@@ -9,6 +9,7 @@ import { groupProjects } from "./portfolio.mjs";
 import CommandLogin from "./login-view.js";
 import Acessos from "./acessos.js";
 import RedacaoOBode from "./o-bode.js";
+import Chaves from "./chaves.js";
 import TodosOsAcessos from "./acessos-view.js";
 import Aviso from "./aviso.js";
 import ExecutionControl from "./execution-view.js";
@@ -17,7 +18,7 @@ import { MissionActions, MissionDetails, statusLabels } from "./mission-view.js"
 import { pedir } from "./pedido.mjs";
 import { previewCatalog, previewInventory, previewProject, previewWorkspace, shouldShowPreview } from "./preview.mjs";
 
-const sections = ["Hoje","Acessos","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
+const sections = ["Hoje","Acessos","Chaves","Portfólio","Projetos","Direção","Gabinete","Negócios","Missões","Comunicação","Autorizações","Equipas (IA)","Conhecimento","Auditoria","Recursos e custos"];
 const tabs = ["Visão geral","Missões","Execução (IA)","Ficheiros","Resultados","Histórico","Configurações"];
 
 const feito = {
@@ -249,6 +250,7 @@ export default function Command() {
       {section === "Hoje" ? <div className={styles.today}><DecisionsToday preview={preview} onProject={openProject} onChange={reloadWorkspace} /><ExecutionControl preview={preview} onChange={reloadWorkspace} /><Today preview={preview} onPortfolio={() => setSection("Portfólio")} onMissions={() => openProject()} /></div>
         : section === "Acessos" ? <TodosOsAcessos projects={catalog.projects} links={catalog.links} preview={preview} catalogError={catalog.error} onLogin={() => setShowLogin(true)} />
         : (section === "Portfólio" || section === "Negócios") ? <Portfolio projects={catalog.projects} links={catalog.links} inventory={inventory} onReload={reloadInventory} businessOnly={section === "Negócios"} preview={preview} catalogError={catalog.error} onProject={openProject} onLogin={() => setShowLogin(true)} />
+        : section === "Chaves" ? <Chaves preview={preview} onLogin={() => setShowLogin(true)} />
         : section==="Projetos"?<>
         <nav className={styles.tabs} aria-label="Áreas do projeto">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setMissionFilter(null);setFocusMission(null);setTab(t);}}>{t}</button>)}</nav>
         {tab==="Visão geral"?<>
